@@ -292,6 +292,10 @@ let turkishStrings: [String: String] = [
     "SideInstaller already signs with “%@”.": "SideInstaller zaten “%@” ile imzalıyor.",
     "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID (SideStore may be signed in with a different one). Nothing was changed.":
         "Bu sertifika bu Apple kimliğine ait değil: iptal edilmiş veya başka bir Apple kimliğine ait (SideStore farklı bir hesapla oturum açmış olabilir). Hiçbir şey değişmedi.",
+    "The certificate siboot left isn't one of this Apple ID's: it has been revoked, or siboot signed in with another Apple ID. Nothing was changed.":
+        "siboot'un bıraktığı sertifika bu Apple kimliğine ait değil: iptal edilmiş veya siboot başka bir Apple kimliğiyle oturum açmış. Hiçbir şey değişmedi.",
+    "The certificate siboot left couldn't be opened with the password it left. Nothing was changed. Install SideInstaller again with siboot to sign with the same certificate.":
+        "siboot'un bıraktığı sertifika, onunla bıraktığı parolayla açılamadı. Hiçbir şey değişmedi. Aynı sertifikayla imzalamak için SideInstaller'ı siboot ile yeniden yükle.",
     "Couldn't use that certificate: %@": "Bu sertifika kullanılamadı: %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "Bu iPhone'da SideStore yüklü değil, bu yüzden ondan alınacak sertifika yok.",
@@ -550,6 +554,53 @@ let turkishStrings: [String: String] = [
         "Diğer iPhone'da: Ayarlar › Genel › VPN ve Aygıt Yönetimi.",
     "Tap the Apple ID under “Developer App”, then tap Trust.":
         "“Geliştirici Uygulaması” altındaki Apple kimliğine dokun, sonra Güven'e dokun.",
+
+    // MARK: - Side by Side, step by step
+
+    "Couldn't download %@: %@": "%@ indirilemedi: %@",
+    "Their iPhone already has three apps signed with a free Apple ID, the most iOS allows, counting expired ones. They need to delete one, then you can try again.":
+        "Diğer iPhone'da ücretsiz Apple kimliğiyle imzalanmış üç uygulama var — iOS'un izin verdiği en fazla, süresi dolmuşlar dahil. Birinin silinmesi gerekiyor, sonra yeniden deneyebilirsin.",
+    "%@ is on their iPhone, but its pairing file couldn't be added (%@). Run Side by Side again, or import a pairing file in %@.":
+        "%@ diğer iPhone'da, ancak eşleme dosyası eklenemedi (%@). Side by Side'ı yeniden çalıştır veya %@ içinde bir eşleme dosyasını içe aktar.",
+    "Get started": "Başla",
+    "What should go on their iPhone?": "Diğer iPhone'a ne yüklensin?",
+    "Pick one. You can come back for another one later.":
+        "Birini seç. Başka biri için sonra geri gelebilirsin.",
+    "Which Apple ID signs it?": "Hangi Apple kimliği imzalasın?",
+    "The app is signed with it, and needs it again every 7 days to keep opening. Use the iPhone owner's.":
+        "Uygulama bununla imzalanır ve açılmaya devam etmesi için her 7 günde bir yeniden gerekir. iPhone sahibininkini kullan.",
+    "Their Apple ID": "iPhone sahibinin Apple kimliği",
+    "Recommended: they keep their apps signed with it.":
+        "Önerilen: iPhone sahibi uygulamalarını bununla imzalı tutar.",
+    "My Apple ID": "Benim Apple kimliğim",
+    "Only if you'll keep their apps signed yourself: they won't have this Apple ID's password.":
+        "Yalnızca uygulamalarını sen imzalı tutacaksan: iPhone sahibi bu Apple kimliğinin parolasını bilmeyecek.",
+    "Used for this install only, and never saved.":
+        "Yalnızca bu yükleme için kullanılır ve hiç kaydedilmez.",
+    "Apple may send a code to their devices, so keep their iPhone close.":
+        "Apple, iPhone sahibinin cihazlarına bir kod gönderebilir, bu yüzden diğer iPhone'u yanında tut.",
+    "Get their iPhone ready": "Diğer iPhone'u hazırla",
+    "Do this on their iPhone, then start.": "Bunu diğer iPhone'da yap, sonra başla.",
+    "Connect their iPhone to the same Wi-Fi network as this one.":
+        "Diğer iPhone'u bununla aynı Wi-Fi ağına bağla.",
+    "Turn on Developer Mode under Settings › Privacy & Security › Developer Mode, and confirm it after the restart.":
+        "Ayarlar › Gizlilik ve Güvenlik › Geliştirici Modu'ndan Geliştirici Modu'nu aç ve yeniden başlatmadan sonra onayla.",
+    "Unlock their iPhone and keep it next to this one.":
+        "Diğer iPhone'un kilidini aç ve onu bu iPhone'un yanında tut.",
+    "Installing %@ on their iPhone": "%@ diğer iPhone'a yükleniyor",
+    "Waiting for their iPhone…": "Diğer iPhone bekleniyor…",
+    "Looking for their iPhone…": "Diğer iPhone aranıyor…",
+    "Handing over the pairing file…": "Eşleme dosyası aktarılıyor…",
+    "Change details": "Ayrıntıları değiştir",
+    "%@ is on their iPhone": "%@ diğer iPhone'da",
+    "Finish on their iPhone": "Diğer iPhone'da bitir",
+    "This iPhone no longer keeps a pairing with theirs.":
+        "Bu iPhone artık diğer iPhone ile eşleme tutmuyor.",
+    "Install another app": "Başka bir uygulama yükle",
+    "Open SideStore and sign in with the same Apple ID. Its pairing file is already in place.":
+        "SideStore'u aç ve aynı Apple kimliğiyle oturum aç. Eşleme dosyası zaten yerinde.",
+    "Open LiveContainer, go to its Settings tab, and tap “Import Certificate From SideStore”.":
+        "LiveContainer'ı aç, Ayarlar sekmesine git ve “Sertifikayı SideStore'dan içe aktar”a dokun.",
 
     // MARK: - Settings
 
@@ -1441,4 +1492,118 @@ let turkishStrings: [String: String] = [
         "App Store'dan WireGuard'ı indir: SideInstaller Loopback üzerinden çalışır ve onu nasıl açacağını gösterir.",
     "Get WireGuard from the App Store and add Loopback from sideinstaller.net/loopback. In SideStore's settings, turn on EMProxy (WireGuard) Server: SideStore works through it.":
         "App Store'dan WireGuard'ı indir ve sideinstaller.net/loopback'ten Loopback'i ekle. SideStore'un ayarlarında EMProxy (WireGuard) Server'ı aç: SideStore onun üzerinden çalışır.",
+
+    // MARK: - Customize: tweaks and entitlements
+    "Customize %@":
+        "%@ uygulamasını özelleştir",
+    "Change its name, icon or identifier, inject tweaks or add entitlements before it's signed.":
+        "İmzalanmadan önce adını, simgesini veya kimliğini değiştir, tweak enjekte et ya da yetki ekle.",
+    "Installs and refreshes are signed with your changes. Open it and tap Reset to go back to the build as published.":
+        "Yüklemeler ve yenilemeler değişikliklerinle imzalanır. Yayımlandığı hâline dönmek için aç ve Sıfırla'ya dokun.",
+    "%@ has no room left for another library to load.":
+        "%@ içinde yüklenecek başka bir kütüphane için yer kalmadı.",
+    "%@ has no tweak library in it.": "%@ içinde tweak kütüphanesi yok.",
+    "%@ isn't a .deb, .dylib or .framework.": "%@ bir .deb, .dylib veya .framework değil.",
+    "%@ isn't a list of entitlements.": "%@ bir yetki listesi değil.",
+    "%@ isn't built for this iPhone (arm64).": "%@ bu iPhone (arm64) için derlenmemiş.",
+    "%d items": "%d öğe",
+    "1 item": "1 öğe",
+    "%d keys": "%d anahtar",
+    "1 key": "1 anahtar",
+    "A .deb, .dylib or .framework. Its libraries are copied into the app, which loads them when it opens. Tweaks that hook with Substrate get ElleKit added, which can hook only a few functions on an iPhone that isn't jailbroken.":
+        "Bir .deb, .dylib veya .framework. İçindeki kütüphaneler uygulamaya kopyalanır ve uygulama açılırken yüklenir. Substrate ile hook yapan tweak'lere ElleKit eklenir; jailbreak'siz bir iPhone'da ElleKit yalnızca birkaç fonksiyona hook yapabilir.",
+    "Add a tweak": "Tweak ekle",
+    "Brings %d more libraries": "%d kütüphane daha getiriyor",
+    "Brings 1 more library": "1 kütüphane daha getiriyor",
+    "Changed": "Değiştirildi",
+    "Choose an entitlements file": "Yetki dosyası seç",
+    "Choose another file": "Başka bir dosya seç",
+    "Couldn't unpack %@: %@": "%@ açılamadı: %@",
+    "From a file": "Dosyadan",
+    "Hooks with Substrate, so ElleKit is added":
+        "Substrate ile hook yapıyor, bu yüzden ElleKit ekleniyor",
+    "In this file": "Bu dosyada",
+    "Inject into extensions too": "Uzantılara da enjekte et",
+    "Its entitlements are signed in on top of the ones your provisioning profile gives, replacing any with the same name. The App ID and team always come from the profile. One the profile doesn't allow stops the app installing, and a free Apple ID allows few.":
+        "Dosyadaki yetkiler, hazırlama profilinin verdiklerinin üzerine imzalanır ve aynı adı taşıyanların yerini alır. App ID ve ekip her zaman profilden gelir. Profilin izin vermediği bir yetki uygulamanın yüklenmesini engeller; ücretsiz bir Apple Kimliği çok azına izin verir.",
+    "Loads %@": "%@ yükler",
+    "Needs %@, which no tweak here adds, so the app may not open.":
+        "%@ gerekiyor ama buradaki hiçbir tweak bunu eklemiyor, bu yüzden uygulama açılmayabilir.",
+    "Reading…": "Okunuyor…",
+    "SideInstaller's copy of ElleKit is missing, so a tweak that needs Substrate can't be added.":
+        "SideInstaller'ın ElleKit kopyası eksik, bu yüzden Substrate gerektiren bir tweak eklenemiyor.",
+    "Signed with the Apple ID as you customized it, without a pairing file.":
+        "Özelleştirdiğin hâliyle Apple Kimliği ile imzalanır, eşleştirme dosyası olmadan.",
+    "Tweaks": "Tweak'ler",
+    "Widgets, share sheets and the app's other extensions load the tweaks as well.":
+        "Widget'lar, paylaşım menüleri ve uygulamanın diğer uzantıları da tweak'leri yükler.",
+
+    // MARK: - Customize (custom .ipa)
+
+    "%d of %d": "%d / %d",
+    "%d system libraries aren't shown.": "%d sistem kitaplığı gösterilmiyor.",
+    "A new identifier installs a separate copy of the app, with its own data, and takes one of your Apple ID's App IDs.":
+        "Yeni bir tanımlayıcı, uygulamanın kendi verileriyle ayrı bir kopyasını yükler ve Apple kimliğinin App ID'lerinden birini kullanır.",
+    "A new name is written over the app's translated names as well, which the Home Screen shows first.":
+        "Yeni ad, uygulamanın çevrilmiş adlarının da üzerine yazılır; Ana Ekran önce onları gösterir.",
+    "Alternate icons": "Alternatif simgeler",
+    "App features": "Uygulama özellikleri",
+    "Appearance": "Görünüm",
+    "Change icon": "Simgeyi değiştir",
+    "Choose from Files": "Dosyalar'dan seç",
+    "Choose from Photos": "Fotoğraflar'dan seç",
+    "Couldn't change %@ before signing: %@": "%@ imzalamadan önce değiştirilemedi: %@",
+    "Couldn't save the changes": "Değişiklikler kaydedilemedi",
+    "Couldn't unpack %@ to change it: %@": "%@ değiştirmek için açılamadı: %@",
+    "Customization": "Özelleştirme",
+    "Customize": "Özelleştir",
+    "Dark": "Koyu",
+    "Default": "Varsayılan",
+    "Default (%@)": "Varsayılan (%@)",
+    "Document browser": "Belge tarayıcısı",
+    "Existing dylibs": "Mevcut dylib'ler",
+    "Experiments": "Deneysel",
+    "Frameworks": "Framework'ler",
+    "Frameworks & PlugIns": "Framework'ler ve PlugIn'ler",
+    "Game Mode": "Oyun Modu",
+    "General": "Genel",
+    "Hidden": "Gizli",
+    "Identifier": "Tanımlayıcı",
+    "Install as it is": "Olduğu gibi yükle",
+    "Lasts 7 days": "7 gün geçerli",
+    "Lasts a year": "Bir yıl geçerli",
+    "Light": "Açık",
+    "Links meant for the app stop opening it.": "Uygulamaya giden bağlantılar artık onu açmaz.",
+    "Liquid Glass": "Liquid Glass",
+    "Minimum iOS": "En düşük iOS",
+    "Modify": "Değiştir",
+    "No Apple ID": "Apple kimliği yok",
+    "Off keeps the look from before iOS 26. On makes the app report the iOS 26 SDK, so iOS draws it with Liquid Glass; not every app copes.":
+        "Kapalı, iOS 26 öncesi görünümü korur. Açık, uygulamanın iOS 26 SDK'sını bildirmesini sağlar, böylece iOS onu Liquid Glass ile çizer; her uygulama bunu kaldıramaz.",
+    "PlugIns": "PlugIn'ler",
+    "ProMotion (120 Hz)": "ProMotion (120 Hz)",
+    "Properties": "Özellikler",
+    "Removal": "Kaldırma",
+    "Remove URL schemes": "URL şemalarını kaldır",
+    "Rename translations too": "Çevirileri de yeniden adlandır",
+    "Reset": "Sıfırla",
+    "Show its files in Files": "Dosyalarını Dosyalar'da göster",
+    "SideInstaller can't read this IPA's app, so there's nothing to change. It can still try to install it as it is.":
+        "SideInstaller bu IPA'daki uygulamayı okuyamıyor, bu yüzden değiştirilecek bir şey yok. Yine de olduğu gibi yüklemeyi deneyebilir.",
+    "Signing": "İmzalama",
+    "Signing adds your team ID to the end, as with every app SideInstaller installs.":
+        "İmzalama, SideInstaller'ın yüklediği her uygulamada olduğu gibi sona ekip kimliğini ekler.",
+    "Signing adds your team ID, so it installs as %@.":
+        "İmzalama ekip kimliğini ekler, bu yüzden %@ olarak yüklenir.",
+    "The app has no Info.plist to change.": "Uygulamada değiştirilecek bir Info.plist yok.",
+    "The app loads nothing of its own.": "Uygulama kendine ait hiçbir şey yüklemiyor.",
+    "This app has no frameworks or extensions.": "Bu uygulamada framework ya da uzantı yok.",
+    "Turn one off and the app stops loading it: that's how to take out a tweak injected into it. Turning off one the app needs keeps it from opening.":
+        "Birini kapatırsan uygulama onu artık yüklemez: enjekte edilmiş bir tweak böyle çıkarılır. Uygulamanın ihtiyaç duyduğu birini kapatmak açılmasını engeller.",
+    "Turn one off to leave it out of the app. Widgets, share sheets and other extensions can go without harm; an app won't open without a framework it needs.":
+        "Birini kapatırsan uygulamanın dışında kalır. Widget'lar, paylaşım menüleri ve diğer uzantılar sorunsuz çıkarılabilir; uygulama ihtiyaç duyduğu bir framework olmadan açılmaz.",
+    "Unknown": "Bilinmiyor",
+    "Use the app's own icon": "Uygulamanın kendi simgesini kullan",
+    "Use the app's own: %@": "Orijinalini kullan: %@",
+    "iPad full screen": "iPad'de tam ekran",
 ]
