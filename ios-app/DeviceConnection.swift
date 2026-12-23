@@ -251,6 +251,18 @@ final class DeviceConnection {
         }
     }
 
+    /// The advice when something that isn't the pairing listener holds the
+    /// port and no other port answers as one. An iPhone that can pair with
+    /// itself is told to do that: it's what brought the listener back in
+    /// #182, and closing the other pairing app was the other half.
+    static func takenAdvice(deviceIP: String, port: UInt16, canSelfPair: Bool) -> String {
+        canSelfPair
+            ? L("Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.",
+                deviceIP, Int(port))
+            : L("Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.",
+                deviceIP, Int(port))
+    }
+
     /// True if the connection was refused rather than timed out. Both are
     /// classified as `RsdUnreachable`, so this checks the raw message.
     static func wasRefused(_ raw: FFIError?) -> Bool {
@@ -598,8 +610,8 @@ final class DeviceConnection {
             // answer a new pairing file either, so nothing pairs again.
             return TunnelError(
                 kind: TunnelFailureRsdUnreachable,
-                advice: L("Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.",
-                          deviceIP, Int(port)),
+                advice: Self.takenAdvice(deviceIP: deviceIP, port: port,
+                                         canSelfPair: Engine.deviceCanSelfPair),
                 underlying: fail("port \(port) \(said)"))
         case .silent(let said):
             let raw = fail("port \(port) \(said)")
@@ -1387,6 +1399,25 @@ final class DeviceConnection {
             out.append(Data(bytes: bytes, count: lengths[i]))
         }
         return out
+    }
+
+    /// Installs a provisioning profile, the bytes of a `.mobileprovision`
+    /// file, next to the ones the device has.
+    func installProvisioningProfile(_ profile: Data) throws {
+        guard let adapter, let handshake else { throw fail("not connected") }
+        guard !profile.isEmpty else { throw fail("the provisioning profile is empty") }
+        var client: OpaquePointer?
+        try check(misagent_connect_rsd(adapter, handshake, &client),
+                  "misagent_connect_rsd failed")
+        guard let client else { throw fail("misagent client was null") }
+        defer { misagent_client_free(client) }
+
+        try profile.withUnsafeBytes { (raw: UnsafeRawBufferPointer) -> Void in
+            guard let bytes = raw.bindMemory(to: UInt8.self).baseAddress else {
+                throw fail("the provisioning profile is empty")
+            }
+            try check(misagent_install(client, bytes, raw.count), "misagent_install failed")
+        }
     }
 
     // MARK: Install (AFC upload to /PublicStaging + installation_proxy)

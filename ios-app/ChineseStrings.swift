@@ -177,10 +177,6 @@ let chineseStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "关闭此弹窗将终止当前流程。确定要关闭吗？",
     "Cancel the install?": "要取消安装吗？",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ 已安装。完成上面的信任步骤即可打开。",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ 已安装。完成下面的信任步骤即可打开。",
     "Success: last steps": "成功：最后几步",
     "Action needed": "需要操作",
     "Step %@ of %@": "第 %@ 步，共 %@ 步",
@@ -639,6 +635,19 @@ let chineseStrings: [String: String] = [
     "Done": "完成",
     "Language": "语言",
     "App language": "应用语言",
+    "Main color": "主色",
+    "Secondary color": "辅助色",
+    "Cards, popups and quiet buttons use a dark shade of it.": "卡片、弹窗和次要按钮会使用它的深色调。",
+    "Custom": "自定义",
+    "Hex code": "十六进制代码",
+    "Blue": "蓝色",
+    "Purple": "紫色",
+    "Pink": "粉色",
+    "Red": "红色",
+    "Orange": "橙色",
+    "Yellow": "黄色",
+    "Green": "绿色",
+    "Teal": "蓝绿色",
     "Sounds": "声音",
     "Sound effects": "音效",
     "Auto": "自动",
@@ -675,8 +684,13 @@ let chineseStrings: [String: String] = [
         "只会尝试这个服务器。它失败时登录也会失败：选择“自动”，让 SideInstaller 尝试其他服务器。",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "只尝试了在“设置 › Anisette 服务器”中选择的服务器。在那里选择“自动”，SideInstaller 就会在一个服务器失败时尝试其他服务器。",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple 在检查密码之前就拒绝了登录（错误 -29004，“possible environment mismatch”）。这与你的 Apple ID 或密码无关：Apple 没有接受 anisette 服务器发送的设备信息。请稍后再试，在“设置 › Anisette 服务器”中换一个服务器，或检查 SideInstaller 是否有更新。",
     "Device IP": "设备 IP",
     "Advanced": "高级",
+    "Refresh with profiles only": "仅用描述文件续签",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "续签时只安装新的描述文件，省空间也省时间。新描述文件无法替代旧的时，会照常重新签名并安装 App。",
     "Clear": "清除",
     "Activity Log (%d)": "活动日志（%d）",
     "Verbose logging": "详细日志",
@@ -783,6 +797,8 @@ let chineseStrings: [String: String] = [
     "Not signed in.": "尚未登录。",
     "No SideStore IPA downloaded.": "尚未下载 SideStore 的 IPA。",
     "Signing failed: %@": "签名失败：%@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "SideInstaller 在签名 App 时与 Apple 的连接中断。App 和你的 Apple ID 都没有问题：请检查网络连接后重试。使用蜂窝数据时，Wi-Fi 更稳定。",
     "No signed bundle to install.": "没有可安装的已签名程序包。",
     "Device link dropped — reconnect.":
         "与设备的连接已断开 —— 请重新连接。",
@@ -927,6 +943,8 @@ let chineseStrings: [String: String] = [
         "iOS 只允许一台 iPhone 同时安装三个用免费 Apple ID 签名的 App，因此拒绝了第四个。",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "已过期的 App 也算在内。从主屏幕删除一个不再需要的 App。",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "不在主屏幕上？“工具 › 侧载应用”会列出全部。从 App 资源库删除，或在“设置 › 通用 › iPhone 储存空间”中删除。",
 
     // Guide: import a pairing file
 
@@ -1477,6 +1495,8 @@ let chineseStrings: [String: String] = [
         "这台 iPhone 正在使用蜂窝数据，此时 iOS 会关闭它的配对端口，所以 %@:%d 拒绝了连接。请打开飞行模式，保持 Loopback 连接，然后重试。",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "%@:%d 上有东西接受了连接，但没有像这台 iPhone 的配对端口那样应答，其他端口也没有。请确认当前打开的 VPN 是 Loopback，并且开发者模式已打开（设置 › 隐私与安全性 › 开发者模式），然后重试。如果仍然失败，请重启 iPhone。",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "%@:%d 上有东西接受了连接，但没有像这台 iPhone 的配对端口那样应答，其他端口也没有。iPhone 的配对服务没有应答。请关闭其他配对或侧载 App，在 工具 › 配对 中轻点“重新生成”让这台 iPhone 重新配对，然后重试。如果仍然失败，请重启 iPhone，并确认当前打开的 VPN 是 Loopback。",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "未安装 LocalDevVPN，而且它已从 App Store 下架。请改为在 WireGuard 中打开 Loopback：SideInstaller 的“设置 › Loopback”里有说明。",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
@@ -1690,12 +1710,13 @@ let chineseStrings: [String: String] = [
         "你的描述文件“%@”中没有这台 iPhone（%@）。请在开发者账户中将这台 iPhone 加入该描述文件，然后重新下载描述文件，并在“设置 › 签名”中导入。",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@”已到期。请在“设置 › 签名”中导入新的证书和描述文件，或在那里改用你的 Apple ID。",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore 无法用你的证书签名：它的描述文件没有 SideStore 的 App Group，而 SideStore 没有它就无法启动。请在“设置 › 签名”中选择你的 Apple ID，然后重新安装 SideStore。",
     "Couldn't import the certificate from that link: %@": "无法从该链接导入证书：%@",
     "Its signing lasts until %@, when your certificate or profile runs out.": "它的签名有效期至 %@，届时你的证书或描述文件将到期。",
     "Tap “%@” under “Enterprise App”, then tap Trust.": "在“企业级 App”下轻点“%@”，然后轻点“信任”。",
     "Next: set up %@": "下一步：设置 %@",
     "Signs with your certificate “%@”": "使用你的证书“%@”签名",
-    "%@ is installed. Open it from your Home Screen.": "%@ 已安装。从主屏幕打开即可。",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "某个链接向 SideInstaller 发送了证书及其描述文件。只有在你主动请求时才导入：之后安装和续签将用它们代替你的 Apple ID 签名。你可以在“设置 › 签名”中切换回来。",
     "Refreshed.": "已续签。",
@@ -1764,4 +1785,28 @@ let chineseStrings: [String: String] = [
     "It already has your certificate and pairing file, and offers to remove this copy.": "它已带有你的证书和配对文件，并会提出移除这个副本。",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "它由“%@”签名，有效期至 %@，并已带有你的证书和配对文件。旧副本可以移除：移除时其数据也会被删除。",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "在另一台 iPhone 或 iPad 上导出了此 Apple ID 的证书？导入该 .p12 文件，SideInstaller 在这里也用它签名，这样在免费 Apple ID 上两台设备都不必吊销对方的证书。",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "导出证书时设置的密码。如果当时没有设置，请留空。",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "该证书不属于此 Apple ID：它已被吊销，或属于另一个 Apple ID。未做任何更改。",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "无法打开该文件：密码错误，或它不是 .p12 证书。未做任何更改。",
+    "Choose File": "选择文件",
+    "Pause to switch VPNs":
+        "暂停以切换 VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "适用于只能通过其他 VPN 访问 Apple 的地区：iOS 一次只能运行一个 VPN。开启后，安装会先等你切换到自己的 VPN，以完成 Apple 登录、下载和签名，然后再等你切换回 Loopback 进行安装。",
+    "Switch to your VPN":
+        "切换到你的 VPN",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller 暂时已从此 iPhone 取得所需的信息。接下来它会登录 Apple、下载应用并让 Apple 为其签名。",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "打开你用来访问 Apple 的 VPN。iOS 会自动关闭 Loopback。",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "回到这里并轻点“继续”。到安装时，SideInstaller 会再次要求打开 Loopback。",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "打开你自己的 VPN，然后打开 SideInstaller 并轻点“继续”。",
 ]

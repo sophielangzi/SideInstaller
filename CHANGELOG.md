@@ -7,6 +7,30 @@ All notable changes to SideInstaller are documented here.
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).
 
 ### Added
+- **Import a certificate on the Certificates page.** A .p12 exported from SideInstaller on another
+  iPhone or iPad (Certificates › Export) can be imported with "Import Certificate", with its
+  password if it has one, so both devices sign with the same certificate and a free Apple ID
+  doesn't have to revoke one. The certificate has to belong to the Apple ID that's signed in;
+  otherwise nothing is changed (#222).
+- **Pause to switch VPNs, for where Apple is only reached through another VPN** (#211). iOS runs
+  one VPN at a time, so that VPN and Loopback can't both be on. With the new toggle under
+  Settings › Loopback, Install opens the device link, then waits while you turn on your own VPN
+  and tap Continue, signs in, downloads and signs, then waits for Loopback again and installs.
+  Off by default. Install only: Refresh isn't covered. The download and the staging don't run
+  alongside other steps in this mode, so it is slower.
+- **Refresh with profiles only (Beta), off by default, under Settings › Advanced** (#209). With it
+  on, a refresh asks Apple for a new provisioning profile and installs only that, which takes
+  seconds and almost no free space, instead of signing and installing the whole app again. It is
+  used only when the new profile is for the same App ID, lasts longer, trusts the same
+  certificates, grants every entitlement the current one does and lists this iPhone, and when the
+  IPA on disk is the installed version with no Customize changes. Anything else, and any error,
+  falls back to the full refresh. SideStore, AltStore, StikStore, LiveContainer, Madeira and apps
+  signed with an imported certificate always get the full refresh.
+- **Pick the app's colors.** Settings has a main and a secondary color, each with eight presets, a hex
+  code field and the color picker. Buttons, icons, the glow at the top of each page and the Live
+  Activities follow the main one; cards, popups and quiet buttons take a dark shade of the secondary
+  one. The black behind them stays, and a main color too dark or too light to read is adjusted only
+  where it has to be.
 - **Pause a route, and choose how it ends.** Location can pause a route it's playing and go on from
   the same spot. "At the end" picks what happens after the last point: stay there, start again, or
   go back to the real location.
@@ -20,7 +44,30 @@ Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fo
 - **Sources offers the newest version your iOS runs.** Versions it can't run are greyed out with the
   iOS they need, and a source that couldn't be refreshed is marked, with the reason.
 
+### Changed
+- **A finished install shows only the steps left to do.** The "Installed" card beside them is gone:
+  the progress card already says so.
+- **A pairing port that answers nobody: pair again.** When something takes the connection on the
+  iPhone's pairing port and no port answers as one, an iPhone on iOS 27 is now told to close any
+  other pairing app and tap "Regenerate" under Tools › Pairing, which is what fixed it before. The
+  old advice asked to check Loopback and Developer Mode, which were on (#183, #208, #220).
+- **"Three sideloaded apps already" says where to find them.** An expired app that isn't on the
+  Home Screen still counts: the steps now point to Tools › Sideloaded apps, the App Library and
+  Settings › General › iPhone Storage (#216).
+- **A sign-in that can't reach Apple says why.** With the iPhone online, the message now ends with
+  the reason the connection failed (DNS, connection or TLS), so it shows in problem reports
+  too (#186).
+
 ### Fixed
+- **SideStore isn't installed with a certificate that can't run it.** A certificate whose profile
+  has no SideStore app group gave a SideStore that stopped at "App Group Container Inaccessible".
+  Install now says so before it starts and points to the Apple ID under Settings › Signing (#224).
+- **A connection lost while signing says so**, and to try again, instead of "Signing failed" with
+  the raw error. It could also be read as Apple refusing to register the iPhone (#217).
+- **Error -29004 at sign-in is explained.** Apple answers some sign-ins with "possible environment
+  mismatch" before it checks the password. SideInstaller showed it raw, as if the Apple ID were
+  wrong. It now says the Apple ID isn't the problem and what to try, and another server's answer
+  about the account is shown over it (#223).
 - **Re-signing SideInstaller with your certificate could delete your IPAs** (2.6.0). If it was
   cancelled or stopped early, and another app had been installed since SideInstaller was opened, it
   deleted everything in SideInstaller's Documents: downloaded and imported IPAs and the developer

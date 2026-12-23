@@ -179,10 +179,6 @@ let koreanStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "이 팝업을 닫으면 작업이 종료됩니다. 계속하시겠습니까?",
     "Cancel the install?": "설치를 취소하시겠습니까?",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ 앱이 설치되었습니다. 위 안내에 따라 개발자 앱을 신뢰하면 열 수 있습니다.",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ 앱이 설치되었습니다. 아래 안내에 따라 개발자 앱을 신뢰하면 열 수 있습니다.",
     "Success: last steps": "설치 완료: 마지막 단계",
     "Action needed": "직접 진행 필요",
     "Step %@ of %@": "%@/%@단계",
@@ -581,6 +577,19 @@ let koreanStrings: [String: String] = [
     "Done": "완료",
     "Language": "언어",
     "App language": "앱 언어",
+    "Main color": "기본 색상",
+    "Secondary color": "보조 색상",
+    "Cards, popups and quiet buttons use a dark shade of it.": "카드, 팝업, 보조 버튼에 이 색상의 어두운 색조가 사용됩니다.",
+    "Custom": "직접 지정",
+    "Hex code": "16진수 코드",
+    "Blue": "파란색",
+    "Purple": "보라색",
+    "Pink": "분홍색",
+    "Red": "빨간색",
+    "Orange": "주황색",
+    "Yellow": "노란색",
+    "Green": "초록색",
+    "Teal": "청록색",
     "Sounds": "사운드",
     "Sound effects": "효과음",
     "Auto": "자동",
@@ -617,8 +626,13 @@ let koreanStrings: [String: String] = [
         "이 서버만 시도합니다. 실패하면 로그인도 실패하므로, 자동을 선택해 SideInstaller가 다른 서버를 시도하게 하세요.",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "설정 › Anisette 서버에서 선택한 서버만 시도했습니다. 그곳에서 자동을 선택하면 실패했을 때 SideInstaller가 다른 서버를 시도합니다.",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple이 암호를 확인하기 전에 로그인을 거부했습니다(오류 -29004, “possible environment mismatch”). Apple ID나 암호 문제가 아닙니다. Anisette 서버가 보낸 기기 정보를 Apple이 받아들이지 않았습니다. 나중에 다시 시도하거나, 설정 › Anisette 서버에서 다른 서버를 선택하거나, SideInstaller 업데이트를 확인하세요.",
     "Device IP": "기기 IP",
     "Advanced": "고급",
+    "Refresh with profiles only": "프로파일만으로 갱신",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "갱신할 때 새 프로비저닝 프로파일만 설치하므로 공간과 시간이 절약됩니다. 새 프로파일이 기존 프로파일을 대신할 수 없으면 평소처럼 앱을 다시 서명하고 설치합니다.",
     "Clear": "지우기",
     "Activity Log (%d)": "활동 로그 (%d)",
     "Verbose logging": "상세 로그",
@@ -727,6 +741,8 @@ let koreanStrings: [String: String] = [
     "Not signed in.": "로그인되어 있지 않습니다.",
     "No SideStore IPA downloaded.": "다운로드한 SideStore IPA가 없습니다.",
     "Signing failed: %@": "서명 실패: %@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "앱에 서명하는 동안 Apple과의 연결이 끊겼습니다. 앱이나 Apple ID에는 문제가 없습니다. 인터넷 연결을 확인한 뒤 다시 시도하세요. 셀룰러 데이터보다 Wi-Fi가 더 안정적입니다.",
     "No signed bundle to install.": "설치할 서명된 번들이 없습니다.",
     "Device link dropped — reconnect.":
         "기기와의 연결이 끊어졌습니다. 다시 연결하세요.",
@@ -871,6 +887,8 @@ let koreanStrings: [String: String] = [
         "iOS는 무료 Apple ID로 서명한 앱을 iPhone 한 대에 3개까지만 허용하며, 네 번째 앱은 거부했습니다.",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "만료된 앱도 개수에 포함됩니다. 홈 화면에서 필요 없는 앱 하나를 삭제하세요.",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "홈 화면에 없나요? 도구 › 사이드로드한 앱에 모두 표시됩니다. 앱 보관함이나 설정 › 일반 › iPhone 저장 공간에서 삭제하세요.",
 
     // Guide: import a pairing file
 
@@ -1491,6 +1509,8 @@ let koreanStrings: [String: String] = [
         "이 iPhone은 모바일 데이터를 사용 중이며, 이때 iOS는 페어링 포트를 닫아 두기 때문에 %@:%d이(가) 연결을 거부했습니다. 에어플레인 모드를 켜고 Loopback 연결을 유지한 뒤 다시 시도하세요.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "%@:%d에서 연결을 받았지만 이 iPhone의 페어링 포트로 응답하지 않았고, 다른 포트도 그렇게 응답하지 않았습니다. 켜져 있는 VPN이 Loopback인지, 개발자 모드가 켜져 있는지(설정 › 개인정보 보호 및 보안 › 개발자 모드) 확인한 뒤 다시 시도하세요. 그래도 실패하면 iPhone을 재시동하세요.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "%@:%d에서 연결을 받았지만 이 iPhone의 페어링 포트로 응답하지 않았고, 다른 포트도 그렇게 응답하지 않았습니다. iPhone의 페어링 서비스가 응답하지 않습니다. 다른 페어링 앱이나 사이드로드 앱을 닫고, 도구 › 페어링에서 “다시 생성”을 탭해 이 iPhone을 다시 페어링한 뒤 다시 시도하세요. 그래도 실패하면 iPhone을 재시동하고 켜져 있는 VPN이 Loopback인지 확인하세요.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "LocalDevVPN이 설치되어 있지 않고, App Store에서도 내려갔습니다. 대신 WireGuard에서 Loopback을 켜세요. 방법은 SideInstaller의 설정 › Loopback에서 볼 수 있습니다.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
@@ -1707,12 +1727,13 @@ let koreanStrings: [String: String] = [
         "프로비저닝 프로파일 “%@”에 이 iPhone(%@)이 없습니다. 개발자 계정에서 이 iPhone을 프로파일에 추가한 뒤, 프로파일을 다시 다운로드해 설정 › 서명에서 가져오세요.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@”이(가) 만료되었습니다. 설정 › 서명에서 새 인증서와 프로파일을 가져오거나, 그곳에서 Apple ID를 선택하세요.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore는 내 인증서로 서명할 수 없습니다. 프로파일에 SideStore 앱 그룹이 없고, 앱 그룹 없이는 SideStore가 시작되지 않습니다. 설정 › 서명에서 Apple ID를 선택한 뒤 SideStore를 다시 설치하세요.",
     "Couldn't import the certificate from that link: %@": "이 링크에서 인증서를 가져오지 못했습니다: %@",
     "Its signing lasts until %@, when your certificate or profile runs out.": "서명은 인증서나 프로파일이 만료되는 %@까지 유지됩니다.",
     "Tap “%@” under “Enterprise App”, then tap Trust.": "“엔터프라이즈 앱” 아래의 “%@”을(를) 탭한 뒤 신뢰를 탭하세요.",
     "Next: set up %@": "다음 단계: %@ 설정",
     "Signs with your certificate “%@”": "내 인증서 “%@”(으)로 서명",
-    "%@ is installed. Open it from your Home Screen.": "%@ 앱이 설치되었습니다. 홈 화면에서 여세요.",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "링크를 통해 SideInstaller에 인증서와 프로비저닝 프로파일이 전달되었습니다. 직접 요청한 경우에만 가져오세요. 이후 설치와 갱신은 Apple ID 대신 이것으로 서명합니다. 설정 › 서명에서 다시 바꿀 수 있습니다.",
     "Refreshed.": "갱신했습니다.",
@@ -1786,4 +1807,28 @@ let koreanStrings: [String: String] = [
         "인증서와 페어링 파일이 이미 들어 있으며, 이 사본을 제거하도록 안내합니다.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "“%@”(으)로 %@까지 서명되어 있으며, 인증서와 페어링 파일도 들어 있습니다. 이전 사본은 지워도 됩니다. 제거하면 그 데이터도 삭제됩니다.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "이 Apple ID의 인증서를 다른 iPhone이나 iPad에서 내보냈나요? 그 .p12 파일을 가져오면 SideInstaller가 여기서도 같은 인증서로 서명하므로, 무료 Apple ID에서도 두 기기가 서로의 인증서를 폐기할 필요가 없습니다.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "인증서를 내보낼 때 정한 암호입니다. 암호가 없었다면 비워 두세요.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "이 Apple ID의 인증서가 아닙니다. 이미 폐기되었거나 다른 Apple ID의 인증서입니다. 변경된 것은 없습니다.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "파일을 열 수 없었습니다. 암호가 틀렸거나 .p12 인증서가 아닙니다. 변경된 것은 없습니다.",
+    "Choose File": "파일 선택",
+    "Pause to switch VPNs":
+        "VPN 전환을 위해 일시 정지",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "다른 VPN을 통해서만 Apple에 연결할 수 있는 지역을 위한 설정입니다. iOS는 한 번에 VPN을 하나만 실행합니다. 켜 두면 설치는 Apple 로그인, 다운로드, 서명을 위해 사용자의 VPN으로 전환할 때까지 기다리고, 설치를 위해 Loopback으로 다시 전환할 때까지 한 번 더 기다립니다.",
+    "Switch to your VPN":
+        "사용자의 VPN으로 전환",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller가 이 iPhone에서 필요한 것을 일단 모두 받았습니다. 이제 Apple에 로그인하고, 앱을 다운로드한 뒤 Apple의 서명을 받습니다.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Apple에 연결할 때 쓰는 VPN을 켜세요. Loopback은 iOS가 알아서 끕니다.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "여기로 돌아와 계속을 탭하세요. 설치할 차례가 되면 SideInstaller가 Loopback을 다시 요청합니다.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "사용자의 VPN을 켠 다음 SideInstaller를 열고 계속을 탭하세요.",
 ]

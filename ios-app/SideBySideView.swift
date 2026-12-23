@@ -1319,7 +1319,7 @@ final class SideBySideManager: ObservableObject {
                 if Engine.isAppleUnreachable(failure) {
                     appleUnreachable += 1
                     if let message = await engine.appleUnreachableStop(
-                        failures: appleUnreachable, logPrefix: "Side by Side: ") {
+                        failures: appleUnreachable, failure: failure, logPrefix: "Side by Side: ") {
                         throw EngineError.message(message)
                     }
                 } else {
@@ -1547,6 +1547,9 @@ final class SideBySideManager: ObservableObject {
             engine.log("Sign FAILED: \(message)")
             // Same errors as the Install tab, worded for another person's
             // account and iPhone.
+            if Engine.isSigningUnreachableError(message) {
+                throw EngineError.message(Engine.signingUnreachableMessage)
+            }
             if Engine.isCertExistsError(message) {
                 throw EngineError.message(L("Apple won't issue a signing certificate for this Apple ID: it reports that one already exists (error 7460). One has to be revoked first. Use the Certificates tool if this is the Apple ID saved in Settings › Account, or developer.apple.com signed in as it otherwise."))
             }
@@ -3061,7 +3064,7 @@ private struct AppGlyph: View {
     var body: some View {
         Group {
             if let image = app.image {
-                Image(image).logoArt()
+                LogoArt(image)
             } else {
                 ZStack {
                     Rectangle().fill(Theme.raised)
@@ -3117,7 +3120,7 @@ private struct AppChoiceCard: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // A picked card takes a tint of the light blue, under its content.
+            // A picked card takes a tint of the accent, under its content.
             .background(shape.fill(Theme.accent.opacity(selected ? 0.08 : 0)))
             .cardSurface(in: shape)
             .overlay(shape.strokeBorder(Theme.accent.opacity(selected ? 0.6 : 0), lineWidth: 1))
@@ -3171,7 +3174,7 @@ private struct OptionRow: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // A picked card takes a tint of the light blue, under its content.
+            // A picked card takes a tint of the accent, under its content.
             .background(shape.fill(Theme.accent.opacity(selected ? 0.08 : 0)))
             .cardSurface(in: shape)
             .overlay(shape.strokeBorder(Theme.accent.opacity(selected ? 0.6 : 0), lineWidth: 1))

@@ -187,6 +187,29 @@ final class Engine {
     /// carries over.
     static let autoStartVPNKey = "autoStartLocalDevVPN"
 
+    /// Settings › Loopback › "Pause to switch VPNs": for where Apple is only
+    /// reached through another VPN, which can't run beside Loopback. An install
+    /// then waits while the user switches to that VPN, and again for Loopback.
+    /// Off by default.
+    var pausesForVPNSwitch: Bool = UserDefaults.standard.bool(forKey: Engine.pausesForVPNSwitchKey) {
+        didSet {
+            guard pausesForVPNSwitch != oldValue else { return }
+            UserDefaults.standard.set(pausesForVPNSwitch, forKey: Engine.pausesForVPNSwitchKey)
+            log(pausesForVPNSwitch
+                ? "Install will pause for you to switch VPNs."
+                : "Install no longer pauses to switch VPNs.")
+        }
+    }
+
+    static let pausesForVPNSwitchKey = "pausesForVPNSwitch"
+
+    /// Whether a run pauses for the switch: not with an imported certificate,
+    /// which asks Apple nothing, and not on mobile data alone, where Mobile
+    /// Data Mode has its own Airplane Mode steps.
+    static func runPausesForVPNSwitch(setting: Bool, importedCertificate: Bool, mobileDataOnly: Bool) -> Bool {
+        setting && !importedCertificate && !mobileDataOnly
+    }
+
     /// Settings › Activity Log › Verbose logging: idevice's DEBUG lines, every
     /// plist, XPC message and pairing step exchanged with iOS, go into the log.
     /// Off by default, since they quickly fill it.
@@ -202,6 +225,19 @@ final class Engine {
     }
 
     static let verboseLoggingKey = "verboseLogging"
+
+    /// Settings › Advanced › Refresh with profiles only: a refresh installs a
+    /// new provisioning profile for an app instead of signing and installing
+    /// the app again, where that is safe (`ProfileRefresh`). Off by default.
+    var profileOnlyRefresh: Bool = UserDefaults.standard.bool(forKey: ProfileRefresh.enabledKey) {
+        didSet {
+            guard profileOnlyRefresh != oldValue else { return }
+            UserDefaults.standard.set(profileOnlyRefresh, forKey: ProfileRefresh.enabledKey)
+            log(profileOnlyRefresh
+                ? "Refresh with profiles only is on: a refresh installs a new provisioning profile where it can, and signs and installs the app again where it can't."
+                : "Refresh with profiles only is off: a refresh signs and installs each app again.")
+        }
+    }
 
     // The loopback VPN's device-side IP; configurable in Advanced, and kept
     // from one launch to the next (a reflector reached over Tailscale has its
@@ -439,9 +475,11 @@ final class Engine {
     /// AltServer setup then skips pairing.
     private var altStoreHoldsPairing = false
 
-    /// Set when the success popup, or the LiveContainer certificate popup, is
-    /// closed; a new run brings them back.
-    private var successClosed = false
+    /// The guide a finished run ended on, if any: what `clearStartGuide`
+    /// leaves up.
+    @ObservationIgnored private var lastSteps: Guide?
+    /// Set when the LiveContainer certificate popup is closed; a new run brings
+    /// it back.
     private var liveContainerImportClosed = false
 
     /// True once the Local Network prompt has been raised this launch, so the
@@ -558,9 +596,6 @@ final class Engine {
     private(set) var runIdentity: SigningFiles?
     /// The same for a refresh, read by `prepareRefresh`.
     @ObservationIgnored private var refreshIdentity: SigningFiles?
-    /// False when the finished run's app needs no trusting in Settings, as a
-    /// paid account's development and ad hoc apps don't.
-    private(set) var finishedNeedsTrust = true
 
     /// True when Install signs with an imported certificate: the one the run
     /// going now started with, or, between runs, the one picked in Settings.
@@ -616,6 +651,11 @@ final class Engine {
     private(set) var appIDCost: AppIDCost?
     /// Resumed with the answer to `appIDCost`: true to sign and install.
     @ObservationIgnored private var appIDCostReply: CheckedContinuation<Bool, Never>?
+    /// True while a run waits for the user to switch to their own VPN
+    /// (`pausesForVPNSwitch`).
+    private(set) var vpnSwitchPrompt = false
+    /// Resumed with the answer to `vpnSwitchPrompt`: true to go on.
+    @ObservationIgnored private var vpnSwitchReply: CheckedContinuation<Bool, Never>?
     /// The `sideinstaller://` link waiting for the go-ahead.
     private(set) var pendingLink: DeepLink?
     /// True for a run that re-signs SideInstaller itself (`resignItself`),
@@ -747,12 +787,13 @@ final class Engine {
             self.deviceName = nil
             self.lastError = nil
             self.finished = false
-            self.successClosed = false
+            self.lastSteps = nil
             self.liveContainerImportClosed = false
             self.resignedItself = false
             self.resignedFromRelease = false
             self.certConflict = false
             self.appIDCost = nil
+            self.vpnSwitchPrompt = false
             self.madeiraHandoff = MadeiraHandoff()
             self.altStoreHoldsPairing = false
         }
@@ -763,7 +804,7 @@ final class Engine {
     /// going (`resetRun`).
     @MainActor
     private func clearStartGuide() {
-        if !finished || successClosed { guide = nil }
+        if guide != lastSteps { guide = nil }
     }
 
     /// Move whichever step is active or waiting into a terminal state.
@@ -829,6 +870,13 @@ final class Engine {
             lastError = ErrorHelp.explained(L("%@ needs iOS %@ or later. This iPhone runs iOS %@.",
                                               installSource.displayName, "\(needed)", osVersionText))
             log("⛔️ \(installSource.displayName) needs iOS \(needed) or later; this iPhone runs iOS \(osVersionText).")
+            return
+        }
+        // SideStore signed with a profile that grants it no app group stops at
+        // "App Group Container Inaccessible" every time it's opened.
+        if let identity, installSource == .sideStore, !identity.info.canSignSideStore {
+            lastError = ErrorHelp.explained(L("SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again."))
+            log("⛔️ The profile “\(identity.info.profile.name)” grants no app group SideStore accepts, so SideStore wouldn't start. Not installing it with this certificate: pick your Apple ID under Settings › Signing, then tap Install again.")
             return
         }
         // A custom install needs its IPA before anything else runs.
@@ -905,10 +953,15 @@ final class Engine {
                 // (`MobileDataMode`), which takes the internet away, so the
                 // download and the sign-in wait until it's off again.
                 let mobileDataOnly = NetworkStatus.links().mobileDataOnly
+                // With "Pause to switch VPNs" on, nothing asks Apple or the
+                // internet until the user's own VPN is on (`waitForOwnVPN`).
+                let switchesVPN = Engine.runPausesForVPNSwitch(setting: pausesForVPNSwitch,
+                                                               importedCertificate: runIdentity != nil,
+                                                               mobileDataOnly: mobileDataOnly)
                 // The download needs neither the device nor the Apple ID, so it
                 // starts now and runs while those steps do.
-                if !mobileDataOnly { startPrefetch() }
-                try await pairAndConnect(signsInEarly: !mobileDataOnly)
+                if !mobileDataOnly, !switchesVPN { startPrefetch() }
+                try await pairAndConnect(signsInEarly: !mobileDataOnly && !switchesVPN)
                 if mobileDataOnly {
                     try await MobileDataMode.shared.requireInternet(.install)
                     startPrefetch()
@@ -917,6 +970,10 @@ final class Engine {
                 // Device work that doesn't need the signed app starts on the fresh
                 // link and runs through sign-in, download and signing.
                 startDevicePreparation()
+                if switchesVPN {
+                    try await waitForOwnVPN()
+                    startPrefetch()
+                }
                 try await signInStep()
                 try await download()
                 // Signing registers App IDs, which a free Apple ID has few of,
@@ -929,12 +986,22 @@ final class Engine {
                     try await confirmAppIDCost()
                 }
                 // Most of the app is the same signed or not, so that part goes
-                // to the device while signing runs.
-                startPrestage()
+                // to the device while signing runs. Not while the user's own
+                // VPN is on, which leaves no device link to send it over.
+                if !switchesVPN { startPrestage() }
                 try await signApp()
                 // The certificate hand-off is built on the sign queue, which the
                 // install doesn't use, so it's ready once the install is done.
                 let accountConfig = startAccountConfig()
+                if switchesVPN {
+                    // The hand-off is the last thing that asks Apple, so it
+                    // ends before Loopback takes the user's VPN's place.
+                    setStep(.install, .active)
+                    _ = await accountConfig.value
+                    try Task.checkCancellation()
+                    log("Pause to switch VPNs: Apple's part is done. Waiting for Loopback to install.")
+                    try await ensureNetwork(holding: .install)
+                }
                 // Both share the device queue with the install.
                 let prepared = await devicePreparation?.value
                 let staged = await prestage?.value
@@ -1064,8 +1131,8 @@ final class Engine {
                 selfResignedBundleID = installed
                 UserDefaults.standard.set(installed, forKey: Self.selfResignedBundleIDKey)
                 finished = true
-                finishedNeedsTrust = certificate.info.profile.kind == .enterprise
                 setGuide(Guides.selfResigned(certificate.info, oldCopyIsFree: SelfResign.freeSignatureExpiry != nil))
+                lastSteps = guide
                 let until = certificate.info.expires.formatted(.iso8601.year().month().day())
                 log("✅ Done — the new SideInstaller (\(installed)) is installed, signed with your certificate until \(until). Open it: it offers to remove this copy.")
                 outcome = .installed
@@ -1288,8 +1355,8 @@ final class Engine {
 
     /// One of the Install tab's popups. Each was a card under the progress
     /// before; they stack in this order, which the copy relies on ("Revoke and
-    /// retry above", "see the steps above", "the trust step above"). Each
-    /// carries what it shows, so it keeps its content while it closes.
+    /// retry above", "see the steps above"). Each carries what it shows, so
+    /// it keeps its content while it closes.
     enum Popup: Hashable {
         /// The code Settings asks for while this iPhone pairs.
         case pairingCode(String)
@@ -1297,13 +1364,12 @@ final class Engine {
         case certConflict
         case guide(Guide)
         case error(String, stoppedRun: Bool)
-        /// The build is on the device, named; `leads` when the trust step
-        /// follows it instead of coming first; `trust` unless it needs none.
-        case success(String, leads: Bool, trust: Bool)
         /// LiveContainer still needs SideStore's certificate imported.
         case liveContainerImport
         /// What signing an imported IPA costs in App IDs, before it's signed.
         case appIDCost(AppIDCost)
+        /// The wait for the user's own VPN, with "Pause to switch VPNs" on.
+        case vpnSwitch
         /// A `sideinstaller://` link, asking before it's acted on.
         case link(DeepLink)
         /// A certificate bought on sideinstaller.net, downloading.
@@ -1325,7 +1391,8 @@ final class Engine {
         if isRunning {
             guard isWaitingOnUser else { return [] }
             return [pairingPIN.map(Popup.pairingCode), guide.map(Popup.guide),
-                    appIDCost.map(Popup.appIDCost)].compactMap { $0 }
+                    appIDCost.map(Popup.appIDCost),
+                    vpnSwitchPrompt ? Popup.vpnSwitch : nil].compactMap { $0 }
         }
         // A link that came in during a run asks once the run is over.
         let link = pendingLink.map(Popup.link)
@@ -1346,25 +1413,20 @@ final class Engine {
         return shown
     }
 
-    /// A finished run's popups: the trust step, the news, and LiveContainer's
-    /// certificate import. With all three up the news leads, so both steps
-    /// follow it; otherwise it comes after the trust step it points to.
+    /// A finished run's popups, the steps it leaves to the user: the trust
+    /// step, then LiveContainer's certificate import. That it's installed is
+    /// for the progress card to say, so with nothing left there are none.
     private var finishedPopups: [Popup] {
-        let trust = guide.map(Popup.guide)
         let certificate: Popup? = installedIsLiveContainer && !liveContainerImportClosed
             ? .liveContainerImport : nil
-        let leads = trust != nil && certificate != nil
-        let success: Popup? = successClosed ? nil
-            : .success(installedSourceName, leads: leads, trust: finishedNeedsTrust)
-        return (leads ? [success, trust, certificate] : [trust, success, certificate])
-            .compactMap { $0 }
+        return [guide.map(Popup.guide), certificate].compactMap { $0 }
     }
 
     /// True for a popup the run is waiting on: closing it cancels the install.
     func blocks(_ popup: Popup) -> Bool {
         switch popup {
-        case .pairingCode, .guide, .appIDCost: return isWaitingOnUser
-        default:                               return false
+        case .pairingCode, .guide, .appIDCost, .vpnSwitch: return isWaitingOnUser
+        default:                                           return false
         }
     }
 
@@ -1385,9 +1447,9 @@ final class Engine {
         case .certConflict:        certConflict = false
         case .guide:               guide = nil
         case .error:               lastError = nil
-        case .success:             successClosed = true
         case .liveContainerImport: liveContainerImportClosed = true
         case .appIDCost:           appIDCost = nil
+        case .vpnSwitch:           answerVPNSwitch(false)
         case .link:                answerLink(false)
         case .storeOrder:          cancelStoreOrder()
         case .oldCopy:             selfResignArrival = nil; oldCopyError = nil
@@ -1425,9 +1487,12 @@ final class Engine {
         !fileExistsNonEmpty(pairingFilePath ?? PairingController.pairingFilePath())
     }
 
+    /// `step` is the checklist row that shows the wait: the first one, or
+    /// Install when a run comes back to Loopback after the user's own VPN
+    /// (`pausesForVPNSwitch`), which then goes on from that row.
     @MainActor
-    private func ensureNetwork() async throws {
-        setStep(.network, .active)
+    private func ensureNetwork(holding step: Step = .network) async throws {
+        setStep(step, .active)
         // With “Start LocalDevVPN when needed” on, a missing tunnel is started
         // now; if it still doesn't come up, the wait below asks for it.
         _ = await tunnelUp()
@@ -1452,7 +1517,7 @@ final class Engine {
                 // WireGuard is up by its route alone; only an answer at
                 // 127.0.0.1:51820 brings anything back.
                 if let problem = await wireGuardProblem() {
-                    setStep(.network, .waiting)
+                    setStep(step, .waiting)
                     if wireGuardSaid != problem {
                         log(problem.logText)
                         wireGuardSaid = problem
@@ -1462,11 +1527,11 @@ final class Engine {
                     continue
                 }
                 log("Network OK: \(detail)")
-                setStep(.network, .done)
+                setStep(step, step == .network ? .done : .active)
                 setGuide(nil)
                 return
             }
-            setStep(.network, .waiting)
+            setStep(step, .waiting)
             if announced != "vpn" {
                 log("Waiting for the loopback tunnel… turn on Loopback in WireGuard (or LocalDevVPN, whichever loopback VPN you use).")
                 announced = "vpn"
@@ -1879,7 +1944,7 @@ final class Engine {
                 // when that can't even be sent, more of them won't help.
                 if Self.isAppleUnreachable(failure) {
                     appleUnreachable += 1
-                    if let message = await appleUnreachableStop(failures: appleUnreachable) {
+                    if let message = await appleUnreachableStop(failures: appleUnreachable, failure: failure) {
                         signInStatus = "sign-in failed"
                         throw EngineError.message(message)
                     }
@@ -1978,6 +2043,11 @@ final class Engine {
     /// Settings, the only one tried, it names that server and points to Auto,
     /// which would have tried the others.
     func anisetteSignInFailure(_ failures: AnisetteServer.SignInFailures) -> String {
+        // No server got a better answer than this one, which reads as the
+        // Apple ID being wrong when shown raw.
+        if let shown = failures.shown, Self.isAppleEnvironmentMismatch(shown.error) {
+            return Self.appleEnvironmentMismatchMessage
+        }
         let error = failures.shown?.error ?? "no anisette servers configured"
         guard anisetteAuto else {
             return L("Apple ID sign-in failed on %@. Error: %@", anisetteName(for: anisetteURL), error)
@@ -2079,6 +2149,18 @@ final class Engine {
         raw.contains("-80046")
     }
 
+    /// Detects GrandSlam -29004, "This action could not be completed due to
+    /// possible environment mismatch": Apple turning down the first sign-in
+    /// request, before the password is checked (#223). It says nothing about
+    /// the account, and a server of another kind may get past it.
+    static func isAppleEnvironmentMismatch(_ raw: String) -> Bool {
+        raw.contains("-29004") || raw.lowercased().contains("environment mismatch")
+    }
+
+    static var appleEnvironmentMismatchMessage: String {
+        L("Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.")
+    }
+
     /// Detects isideload's `ANDROID_ADI_SKIP`: a sign-in through a server on
     /// Apple's Android ADI library wasn't started, so nothing reached Apple.
     static func isAndroidADISkip(_ raw: String) -> Bool {
@@ -2114,15 +2196,28 @@ final class Engine {
     /// Apple. Logs how iOS sees this app's internet access, and returns the
     /// message to stop the sign-in with, or nil to try once more.
     @MainActor
-    func appleUnreachableStop(failures: Int, logPrefix: String = "") async -> String? {
+    func appleUnreachableStop(failures: Int, failure: String, logPrefix: String = "") async -> String? {
         let path = await NetworkStatus.internetPath()
         log("\(logPrefix)Couldn't reach Apple's sign-in server (gsa.apple.com). iOS reports this app's internet path as: \(path.debugDescription)")
-        let message = Self.appleUnreachableMessage(
+        guard let message = Self.appleUnreachableMessage(
             satisfied: path.status == .satisfied, reason: path.unsatisfiedReason, failures: failures)
-        if message != nil {
-            log("\(logPrefix)Stopping: the anisette server isn't the problem, so trying more of them won't help.")
+        else { return nil }
+        log("\(logPrefix)Stopping: the anisette server isn't the problem, so trying more of them won't help.")
+        // With internet up, the cause is what tells a DNS filter from a
+        // firewall, and the message is what reaches a problem report.
+        if path.status == .satisfied, let cause = Self.appleUnreachableCause(failure) {
+            return message + "\n\n(" + cause + ")"
         }
         return message
+    }
+
+    /// The reason the request to Apple never got out, as Rust appended it
+    /// ("↳ cause: …"): a DNS, connection or TLS error. Nil when there's none.
+    static func appleUnreachableCause(_ raw: String) -> String? {
+        guard let marker = raw.range(of: "↳ cause: ") else { return nil }
+        let line = raw[marker.upperBound...].prefix { !$0.isNewline }
+        let cause = line.trimmingCharacters(in: .whitespaces)
+        return cause.isEmpty ? nil : String(cause.prefix(200))
     }
 
     /// iOS saying this app has no usable internet is conclusive, so that stops
@@ -2633,6 +2728,39 @@ final class Engine {
         }
     }
 
+    /// With "Pause to switch VPNs" on: waits for the user to turn on the VPN
+    /// they reach Apple with, once the device work on the fresh link has ended,
+    /// as Loopback goes when that VPN comes on. The sign-in, the download and
+    /// the signing follow.
+    @MainActor
+    private func waitForOwnVPN() async throws {
+        _ = await devicePreparation?.value
+        try Task.checkCancellation()
+        log("Pause to switch VPNs: done with this iPhone for now. Waiting for Continue, once your own VPN is on.")
+        vpnSwitchPrompt = true
+        setStep(.signIn, .waiting)
+        let proceed = await withTaskCancellationHandler {
+            await withCheckedContinuation { vpnSwitchReply = $0 }
+        } onCancel: {
+            Task { @MainActor in self.answerVPNSwitch(false) }
+        }
+        vpnSwitchPrompt = false
+        guard proceed else { throw CancellationError() }
+        log("Pause to switch VPNs: going on with the sign-in, download and signing.")
+        setStep(.signIn, .active)
+    }
+
+    /// Answers the switch-VPN popup: true goes on with the run, false stops
+    /// it. Does nothing once answered.
+    @MainActor
+    func answerVPNSwitch(_ proceed: Bool) {
+        guard let reply = vpnSwitchReply else { return }
+        vpnSwitchReply = nil
+        reply.resume(returning: proceed)
+        // The run ends cancelled, the same as closing the popup.
+        if !proceed { cancelOneClick() }
+    }
+
     private func performAppIDQuota(session: OpaquePointer, bundleID: String) throws -> AppIDCost {
         struct Quota: Decodable {
             let new_ids: [String]
@@ -2835,6 +2963,9 @@ final class Engine {
             let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
             error.map { si_string_free($0) }
             log("Sign FAILED: \(msg)")
+            // First: a request that never reached Apple names the step it
+            // was on, which the checks below would read as that step failing.
+            if Self.isSigningUnreachableError(msg) { throw EngineError.message(Self.signingUnreachableMessage) }
             if Self.isCertExistsError(msg) { throw EngineError.certExists }
             if Self.isAppIDLimitError(msg) { throw EngineError.appIDLimit }
             if Self.isUnderageError(msg) { throw EngineError.underage }
@@ -2853,6 +2984,20 @@ final class Engine {
         IPALibrary.appInfo(at: URL(fileURLWithPath: ipaPath)).map {
             MadeiraPairingHandoff.isMadeira(bundleID: $0.bundleID)
         } ?? false
+    }
+
+    /// Detect a signing request that never reached Apple's developer server:
+    /// no connection, or no answer in time. Trying again is the fix.
+    static func isSigningUnreachableError(_ raw: String) -> Bool {
+        let m = raw.lowercased()
+        guard m.contains("error sending request") else { return false }
+        return m.contains("(connect)") || m.contains("timed out") || m.contains("dns error")
+            || m.contains("connection reset") || m.contains("network is unreachable")
+    }
+
+    /// What a signing run says when `isSigningUnreachableError`.
+    static var signingUnreachableMessage: String {
+        ErrorHelp.explained(L("SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable."))
     }
 
     /// Detect Apple error 7460 in a raw signing error, by code or wording.
@@ -3402,8 +3547,8 @@ final class Engine {
     @MainActor
     private func finishSuccess() {
         finished = true
+        defer { lastSteps = guide }
         let source = installedBuild
-        finishedNeedsTrust = true
         // iOS checks a paid account's apps itself; an enterprise one's
         // developer is trusted once, under its own heading.
         if let identity = runIdentity, !identity.info.isFreeAccountProfile {
@@ -3411,9 +3556,9 @@ final class Engine {
                 identity.info, appName: installedAppName,
                 madeira: signedAppIsMadeira(source) ? madeiraHandoff : nil,
                 altStorePairing: source == .altStore ? altStoreHoldsPairing : nil))
-            finishedNeedsTrust = identity.info.profile.kind == .enterprise
+            let needsTrust = identity.info.profile.kind == .enterprise
             let until = identity.info.expires.formatted(.iso8601.year().month().day())
-            log("✅ Done — \(installedSourceName) is installed, signed with your certificate until \(until).\(finishedNeedsTrust ? " One trust step left (see the card)." : "")")
+            log("✅ Done — \(installedSourceName) is installed, signed with your certificate until \(until).\(needsTrust ? " One trust step left (see the card)." : "")")
             return
         }
         if signedAppIsMadeira(source) {
@@ -4548,8 +4693,13 @@ final class Engine {
     /// Re-signs `ipaPath` (issuing a new provisioning profile) and installs it
     /// over the existing copy. Bundle ID, team and certificate are unchanged, so
     /// installd treats it as an upgrade and app data is kept.
+    ///
+    /// With Refresh with profiles only on, and `installed` saying what the
+    /// device has of the app, a new profile alone is installed first where
+    /// that is safe (`refreshProfileOnly`).
     @MainActor
-    func refreshInstalledApp(named name: String, ipaPath: String) async throws {
+    func refreshInstalledApp(named name: String, ipaPath: String,
+                             installed: SideloadedAppStatus? = nil) async throws {
         let identity = refreshIdentity
         guard identity != nil || hasAppleSession else { throw EngineError.message(L("Not signed in.")) }
         let udid = deviceUDID ?? ""
@@ -4558,6 +4708,17 @@ final class Engine {
         let path = pairingFilePath ?? PairingController.pairingFilePath()
         // The app before this one may have needed Airplane Mode again.
         if identity == nil { try await MobileDataMode.shared.requireInternet(.signing) }
+        if identity == nil, profileOnlyRefresh, let installed {
+            switch try await refreshProfileOnly(installed, named: name, ipaPath: ipaPath, udid: udid,
+                                                deviceName: device, pairingFilePath: path) {
+            case .refreshed:
+                return
+            case .fullRefresh(let reason, let usedDeviceLink):
+                log("\(name) can't be refreshed with a profile only (\(reason)): signing and installing it again.")
+                // The device link may have needed Airplane Mode.
+                if usedDeviceLink { try await MobileDataMode.shared.requireInternet(.signing) }
+            }
+        }
         let signed: String
         do {
             if let identity {
@@ -4590,6 +4751,115 @@ final class Engine {
         } else {
             log("\(name) refreshed — its seven days start again now.")
         }
+    }
+
+    // MARK: Refreshing with a profile only
+    //
+    // An installed app keeps running as long as the device holds a profile
+    // that covers it, so a refresh needs no more than a new profile from Apple,
+    // installed through misagent: a few kilobytes, where signing and installing
+    // the app again takes two to three times its size in free space. It is only
+    // done where the new profile is known to stand in for the old one
+    // (`ProfileRefresh`); anything else, and any error, leaves the app to the
+    // full refresh.
+
+    /// How a refresh by profile alone ended.
+    private enum ProfileRefreshOutcome {
+        case refreshed
+        /// The app is to be signed and installed again, and why, for the log.
+        /// `usedDeviceLink` is set once the device link was opened for it.
+        case fullRefresh(reason: String, usedDeviceLink: Bool)
+    }
+
+    /// Refreshes `installed` by installing a new provisioning profile for it,
+    /// leaving the app itself as it is. Throws only when the user stops it.
+    @MainActor
+    private func refreshProfileOnly(_ installed: SideloadedAppStatus, named name: String, ipaPath: String,
+                                    udid: String, deviceName: String,
+                                    pairingFilePath path: String) async throws -> ProfileRefreshOutcome {
+        let ipa = URL(fileURLWithPath: ipaPath)
+        // The IPA is read off the main thread.
+        let (ipaVersion, isCustomized) = await Task.detached(priority: .userInitiated) {
+            (IPALibrary.appInfo(at: ipa)?.version,
+             IPACustomizationStore.forInstall(of: ipa).applicable(to: ipa) != nil)
+        }.value
+        if let reason = ProfileRefresh.fullRefreshReason(bundleID: installed.app.bundleID,
+                                                         installedVersion: installed.app.version,
+                                                         ipaVersion: ipaVersion,
+                                                         isCustomized: isCustomized) {
+            return .fullRefresh(reason: reason, usedDeviceLink: false)
+        }
+        guard let old = installed.current else {
+            return .fullRefresh(reason: "its current profile isn't known", usedDeviceLink: false)
+        }
+
+        let appID = installed.app.bundleID
+        let fetched: Data
+        do {
+            fetched = try await withAppleSession {
+                try self.performFetchProfile(session: $0, appID: appID, name: name,
+                                             udid: udid, deviceName: deviceName)
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return .fullRefresh(reason: "no new profile: \(Self.logText(for: error))", usedDeviceLink: false)
+        }
+        guard let new = ProvisioningProfile(data: fetched) else {
+            return .fullRefresh(reason: "the new profile couldn't be read", usedDeviceLink: false)
+        }
+        if let problem = ProfileRefresh.replacementProblem(old: old, new: new, udid: udid, now: Date()) {
+            return .fullRefresh(reason: problem, usedDeviceLink: false)
+        }
+
+        let ip = deviceHost
+        let onDevice: [Data]
+        do {
+            // iOS may drop the tunnel meanwhile, as during signing.
+            try await openDeviceLink { try self.connection.connect(deviceIP: ip, pairingFilePath: path) }
+            onDevice = try await onDeviceQueue { () -> [Data] in
+                guard self.connection.isConnected else { throw EngineError.message("the device link dropped") }
+                try self.connection.installProvisioningProfile(fetched)
+                return try self.connection.provisioningProfiles()
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return .fullRefresh(reason: "the profile couldn't be installed: \(Self.logText(for: error))",
+                                usedDeviceLink: true)
+        }
+        guard onDevice.compactMap({ ProvisioningProfile(data: $0) }).contains(where: { $0.uuid == new.uuid }) else {
+            return .fullRefresh(reason: "the device doesn't list the new profile", usedDeviceLink: true)
+        }
+        let until = new.expirationDate.map { $0.formatted(.iso8601.year().month().day()) } ?? "?"
+        log("\(name) refreshed with a new provisioning profile, good until \(until). The app wasn't installed again.")
+        return .refreshed
+    }
+
+    /// A thrown error as a log line prints it.
+    private static func logText(for error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+    }
+
+    /// `si_fetch_profile`: a new provisioning profile for the installed app
+    /// whose bundle ID is `appID`, as the bytes of a `.mobileprovision` file.
+    private func performFetchProfile(session: OpaquePointer, appID: String, name: String,
+                                     udid: String, deviceName: String) throws -> Data {
+        log("Asking Apple for a new provisioning profile for \(appID) …")
+        var profile: UnsafeMutablePointer<CChar>?
+        var error: UnsafeMutablePointer<CChar>?
+        let rc = si_fetch_profile(session, appID, name, udid, deviceName, &profile, &error)
+        guard rc == 0 else {
+            let msg = error.map { String(cString: $0) } ?? "rc=\(rc)"
+            error.map { si_string_free($0) }
+            throw EngineError.message(msg)
+        }
+        let text = profile.map { String(cString: $0) } ?? ""
+        profile.map { si_string_free($0) }
+        guard let data = Data(base64Encoded: text), !data.isEmpty else {
+            throw EngineError.message("the profile Apple sent couldn't be decoded")
+        }
+        return data
     }
 
     // MARK: Unpacked apps
@@ -5291,6 +5561,7 @@ enum Guides {
             steps: [
                 L("iOS allows three apps signed with a free Apple ID on an iPhone at a time, and it refused a fourth."),
                 L("Expired apps count too. Delete one you no longer need from the Home Screen."),
+                L("Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage."),
                 L("Then tap Install again."),
             ],
             actionLabel: nil, actionURLString: nil)
@@ -5535,7 +5806,7 @@ enum Guides {
             return guide
         }
         guide.steps.removeFirst(2)
-        // Only “Open it from your Home Screen”, which the success popup says.
+        // Only “Open it from your Home Screen”, which needs no popup.
         guard guide.steps.count > 1 else { return nil }
         guide.title = L("Next: set up %@", appName)
         guide.systemImage = "list.bullet"

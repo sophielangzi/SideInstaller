@@ -522,7 +522,7 @@ struct ContentView: View {
     /// The Install button and the progress card it turns into, as one surface:
     /// starting a run reshapes the button instead of swapping it for a card.
     /// Only the two sets of content cross-fade; the surface itself changes
-    /// size and corners, and the button's blue gives way to the card's fill.
+    /// size and corners, and the button's fill gives way to the card's fill.
     private var installSurface: some View {
         let shape = RoundedRectangle(cornerRadius: showProgress ? Theme.cardRadius : Theme.controlRadius,
                                      style: .continuous)
@@ -536,7 +536,7 @@ struct ContentView: View {
                 Button(action: startInstall) {
                     installLabel
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onFill)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .contentShape(Rectangle())
                 }
@@ -547,10 +547,10 @@ struct ContentView: View {
         .frame(maxWidth: .infinity)
         // Clips the incoming content to the surface while it's still growing.
         .clipShape(shape)
-        // The button's blue, which gives way to the card's fill.
+        // The button's fill, which gives way to the card's fill.
         .background(
             shape
-                .fill(Theme.blue)
+                .fill(Theme.fill)
                 .opacity(showProgress ? 0 : 1)
         )
         .cardSurface(in: shape, shown: showProgress)
@@ -1030,7 +1030,7 @@ struct ContentView: View {
         .accessibilityLabel(L("Cancel"))
     }
 
-    /// Progress color: red on failure, green when finished, the blue while
+    /// Progress color: red on failure, green when finished, the accent while
     /// running.
     private var progressTint: Color {
         if runFailed { return Theme.negative }
@@ -1117,7 +1117,8 @@ struct ContentView: View {
 
 /// One of the Install tab's popups, which `RootView` stacks over the whole app:
 /// what a waiting step needs (Wi-Fi, the tunnel, the pairing code), a guide for
-/// a run that couldn't start, or how the run ended. See `Engine.Popup`.
+/// a run that couldn't start, why one stopped, or the steps left after one
+/// that finished. See `Engine.Popup`.
 struct InstallPopup: View {
     let popup: Engine.Popup
 
@@ -1157,19 +1158,12 @@ struct InstallPopup: View {
                 }
             }
             .sheet(isPresented: $showReport) { ReportProblemView() }
-        case .success(let name, let leads, let trust):
-            PopupCard(title: L("Installed"), systemImage: "checkmark.seal", tint: Theme.positive,
-                      onClose: close) {
-                Text(!trust ? L("%@ is installed. Open it from your Home Screen.", name)
-                     : leads ? L("%@ is installed. Finish the trust step below to open it.", name)
-                             : L("%@ is installed. Finish the trust step above to open it.", name))
-                    .font(.subheadline)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         case .liveContainerImport:
             guidePopup(Guides.liveContainerImport)
         case .appIDCost(let cost):
             appIDCostPopup(cost)
+        case .vpnSwitch:
+            vpnSwitchPopup
         case .link(let link):
             linkPopup(link)
         case .oldCopy(let arrival):
@@ -1280,6 +1274,35 @@ struct InstallPopup: View {
                     }
                     .buttonStyle(SecondaryButtonStyle(tint: cost.isAffordable ? nil : Theme.warning),
                                  sound: .tap)
+                }
+            }
+        }
+    }
+
+    // MARK: Switching VPNs
+
+    /// The wait for the user's own VPN, with "Pause to switch VPNs" on: what
+    /// to turn on, and the Continue that takes the run to Apple.
+    private var vpnSwitchPopup: some View {
+        PopupCard(title: L("Switch to your VPN"), systemImage: "arrow.left.arrow.right",
+                  tint: Theme.accent, onClose: close) {
+            VStack(alignment: .leading, spacing: 16) {
+                NumberedSteps(steps: [
+                    L("SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it."),
+                    L("Turn on the VPN you reach Apple with. iOS turns Loopback off by itself."),
+                    L("Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install."),
+                ])
+                VStack(spacing: 12) {
+                    Button { engine.answerVPNSwitch(true) } label: {
+                        Label(L("Continue"), systemImage: "arrow.right")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    Button(role: .cancel) { engine.answerVPNSwitch(false) } label: {
+                        Text(L("Cancel"))
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
                 }
             }
         }

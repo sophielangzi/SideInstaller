@@ -179,10 +179,6 @@ let italianStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "Chiudere questo popup interromperà il processo. Vuoi continuare?",
     "Cancel the install?": "Annullare l'installazione?",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ è installato. Completa il passaggio di autorizzazione qui sopra per aprirlo.",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ è installato. Completa il passaggio di autorizzazione qui sotto per aprirlo.",
     "Success: last steps": "Fatto: ultimi passaggi",
     "Action needed": "Serve il tuo intervento",
     "Step %@ of %@": "Passaggio %@ di %@",
@@ -663,6 +659,19 @@ let italianStrings: [String: String] = [
     "Done": "Fine",
     "Language": "Lingua",
     "App language": "Lingua dell'app",
+    "Main color": "Colore principale",
+    "Secondary color": "Colore secondario",
+    "Cards, popups and quiet buttons use a dark shade of it.": "Schede, popup e pulsanti secondari usano una sua tonalità scura.",
+    "Custom": "Personalizzato",
+    "Hex code": "Codice esadecimale",
+    "Blue": "Blu",
+    "Purple": "Viola",
+    "Pink": "Rosa",
+    "Red": "Rosso",
+    "Orange": "Arancione",
+    "Yellow": "Giallo",
+    "Green": "Verde",
+    "Teal": "Verde acqua",
     "Sounds": "Suoni",
     "Sound effects": "Effetti sonori",
     "Auto": "Automatica",
@@ -699,8 +708,13 @@ let italianStrings: [String: String] = [
         "Viene provato solo questo server. Se non funziona, l'accesso non riesce: scegli Automatica perché SideInstaller provi gli altri.",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "È stato provato solo il server scelto in Impostazioni › Server Anisette. Scegli Automatica lì perché SideInstaller provi gli altri quando uno non funziona.",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple ha rifiutato l'accesso prima di controllare la password (errore -29004, “possible environment mismatch”). Non riguarda il tuo Apple ID né la password: Apple non ha accettato i dati del dispositivo inviati dal server Anisette. Riprova più tardi, scegli un altro server in Impostazioni › Server Anisette, oppure controlla se c'è un aggiornamento di SideInstaller.",
     "Device IP": "IP del dispositivo",
     "Advanced": "Avanzate",
+    "Refresh with profiles only": "Rinnova solo con i profili",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "Un rinnovo installa solo un nuovo profilo di provisioning, risparmiando spazio e tempo. Se il nuovo profilo non può sostituire quello vecchio, l'app viene firmata e installata di nuovo come al solito.",
     "Clear": "Cancella",
     "Activity Log (%d)": "Registro attività (%d)",
     "Verbose logging": "Registrazione dettagliata",
@@ -810,6 +824,8 @@ let italianStrings: [String: String] = [
     "Not signed in.": "Accesso non effettuato.",
     "No SideStore IPA downloaded.": "Nessun IPA di SideStore scaricato.",
     "Signing failed: %@": "Firma non riuscita: %@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "SideInstaller ha perso la connessione con Apple durante la firma dell'app. L'app e il tuo Apple ID sono a posto: controlla la connessione a internet e riprova. Con i dati mobili, il Wi-Fi è più affidabile.",
     "No signed bundle to install.": "Nessun pacchetto firmato da installare.",
     "Device link dropped — reconnect.":
         "Collegamento al dispositivo perso: riconnettilo.",
@@ -957,6 +973,8 @@ let italianStrings: [String: String] = [
         "iOS consente tre app firmate con un Apple ID gratuito su un iPhone alla volta, e ne ha rifiutata una quarta.",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "Contano anche le app scadute. Elimina dalla schermata Home una che non ti serve più.",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "Non è nella schermata Home? Strumenti › App sideloadate le elenca tutte. Eliminala dalla Libreria app, o in Impostazioni › Generali › Spazio iPhone.",
 
     // Guide: import a pairing file
 
@@ -1524,6 +1542,8 @@ let italianStrings: [String: String] = [
         "Questo iPhone usa i dati cellulare, e in quel caso iOS tiene chiusa la sua porta di abbinamento, quindi %@:%d ha rifiutato la connessione. Attiva la modalità aereo, lascia Loopback connesso, poi riprova.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "Qualcosa su %@:%d ha accettato la connessione ma non ha risposto come la porta di abbinamento di questo iPhone, e nessun'altra porta ha risposto come tale. Controlla che la VPN attiva sia Loopback e che la Modalità sviluppatore sia attiva (Impostazioni › Privacy e sicurezza › Modalità sviluppatore), poi riprova. Se non funziona ancora, riavvia l'iPhone.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "Qualcosa su %@:%d ha accettato la connessione ma non ha risposto come la porta di abbinamento di questo iPhone, e nessun'altra porta ha risposto come tale. Il servizio di abbinamento dell'iPhone non risponde. Chiudi qualsiasi altra app di abbinamento o di sideloading, tocca “Rigenera” in Strumenti › Abbinamento per abbinare di nuovo questo iPhone, poi riprova. Se non funziona ancora, riavvia l'iPhone e controlla che la VPN attiva sia Loopback.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "LocalDevVPN non è installata, e non è più sull'App Store. Attiva invece Loopback in WireGuard: Impostazioni › Loopback, in SideInstaller, spiega come.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
@@ -1746,13 +1766,14 @@ let italianStrings: [String: String] = [
         "Il tuo profilo di provisioning “%@” non include questo iPhone (%@). Aggiungi l'iPhone al profilo nel tuo account sviluppatore, poi scarica di nuovo il profilo e importalo in Impostazioni › Firma.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@” è scaduto. Importa un nuovo certificato e un nuovo profilo in Impostazioni › Firma, oppure scegli lì il tuo Apple ID.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "SideStore non può essere firmato con il tuo certificato: il suo profilo non ha un gruppo di app di SideStore, e senza quello SideStore non si avvia. Scegli il tuo Apple ID in Impostazioni › Firma, poi installa di nuovo SideStore.",
     "Couldn't import the certificate from that link: %@": "Impossibile importare il certificato da quel link: %@",
     "Its signing lasts until %@, when your certificate or profile runs out.":
         "La sua firma dura fino al %@, quando scade il tuo certificato o il tuo profilo.",
     "Tap “%@” under “Enterprise App”, then tap Trust.": "Tocca “%@” sotto “App aziendale”, poi tocca Autorizza.",
     "Next: set up %@": "Prossimo passo: configura %@",
     "Signs with your certificate “%@”": "Firma con il tuo certificato “%@”",
-    "%@ is installed. Open it from your Home Screen.": "%@ è installato. Aprilo dalla schermata Home.",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "Un link ha inviato a SideInstaller un certificato e il suo profilo di provisioning. Importali solo se li hai chiesti tu: l'installazione e i rinnovi firmeranno con essi al posto del tuo Apple ID. Puoi tornare indietro in Impostazioni › Firma.",
     "Refreshed.": "Rinnovata.",
@@ -1830,4 +1851,28 @@ let italianStrings: [String: String] = [
         "Ha già il tuo certificato e il file di abbinamento, e propone di rimuovere questa copia.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "È firmato con “%@” fino al %@, e ha il tuo certificato e il file di abbinamento. La vecchia copia può andare: rimuoverla ne elimina anche i dati.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "Hai esportato il certificato di questo Apple ID su un altro iPhone o iPad? Importa il file .p12 e SideInstaller firma con quello anche qui, così con un Apple ID gratuito nessuno dei due dispositivi deve revocare quello dell'altro.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "La password scelta quando il certificato è stato esportato. Lascia il campo vuoto se non ce n'era.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "Quel certificato non è di questo Apple ID: è stato revocato, oppure appartiene a un altro Apple ID. Non è stato modificato nulla.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "Quel file non si è aperto: la password è sbagliata, oppure non è un certificato .p12. Non è stato modificato nulla.",
+    "Choose File": "Scegli file",
+    "Pause to switch VPNs":
+        "Pausa per cambiare VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Per dove Apple è raggiungibile solo attraverso un'altra VPN: iOS esegue una VPN alla volta. L'installazione allora aspetta mentre passi alla tua VPN per l'accesso ad Apple, il download e la firma, e di nuovo mentre torni a Loopback per installare.",
+    "Switch to your VPN":
+        "Passa alla tua VPN",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "Per ora SideInstaller ha ciò che gli serve da questo iPhone. Adesso accede ad Apple, scarica l'app e la fa firmare da Apple.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Attiva la VPN con cui raggiungi Apple. iOS disattiva Loopback da solo.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "Torna qui e tocca Continua. SideInstaller chiede di nuovo Loopback quando è il momento di installare.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "Attiva la tua VPN, poi apri SideInstaller e tocca Continua.",
 ]

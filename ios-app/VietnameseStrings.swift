@@ -180,10 +180,6 @@ let vietnameseStrings: [String: String] = [
     "Closing this popup will end the process. Are you sure?":
         "Đóng cửa sổ này sẽ dừng quá trình. Bạn có chắc không?",
     "Cancel the install?": "Hủy cài đặt?",
-    "%@ is installed. Finish the trust step above to open it.":
-        "%@ đã được cài đặt. Hoàn tất bước tin cậy ở trên để mở ứng dụng.",
-    "%@ is installed. Finish the trust step below to open it.":
-        "%@ đã được cài đặt. Hoàn tất bước tin cậy ở dưới để mở ứng dụng.",
     "Success: last steps": "Thành công: các bước cuối",
     "Action needed": "Cần thao tác",
     "Step %@ of %@": "Bước %@ trên %@",
@@ -664,6 +660,19 @@ let vietnameseStrings: [String: String] = [
     "Done": "Xong",
     "Language": "Ngôn ngữ",
     "App language": "Ngôn ngữ ứng dụng",
+    "Main color": "Màu chính",
+    "Secondary color": "Màu phụ",
+    "Cards, popups and quiet buttons use a dark shade of it.": "Thẻ, cửa sổ bật lên và các nút phụ dùng sắc thái tối của màu này.",
+    "Custom": "Tùy chỉnh",
+    "Hex code": "Mã hex",
+    "Blue": "Xanh dương",
+    "Purple": "Tím",
+    "Pink": "Hồng",
+    "Red": "Đỏ",
+    "Orange": "Cam",
+    "Yellow": "Vàng",
+    "Green": "Xanh lá",
+    "Teal": "Xanh mòng két",
     "Sounds": "Âm thanh",
     "Sound effects": "Hiệu ứng âm thanh",
     "Auto": "Tự động",
@@ -700,8 +709,13 @@ let vietnameseStrings: [String: String] = [
         "Chỉ máy chủ này được thử. Nếu nó lỗi, đăng nhập cũng thất bại: chọn Tự động để SideInstaller thử các máy chủ khác.",
     "Only the server picked in Settings › Anisette Server was tried. Choose Auto there to let SideInstaller try the others when one fails.":
         "Chỉ máy chủ đã chọn trong Cài đặt › Máy chủ Anisette được thử. Chọn Tự động ở đó để SideInstaller thử các máy chủ khác khi một máy chủ lỗi.",
+    "Apple refused the sign-in before checking your password (error -29004, “possible environment mismatch”). It isn't about your Apple ID or your password: Apple didn't accept the device details the anisette server sent. Try again later, pick another server in Settings › Anisette Server, or check for a SideInstaller update.":
+        "Apple đã từ chối đăng nhập trước khi kiểm tra mật khẩu của bạn (lỗi -29004, “possible environment mismatch”). Vấn đề không nằm ở Apple ID hay mật khẩu của bạn: Apple không chấp nhận thông tin thiết bị mà máy chủ Anisette gửi. Hãy thử lại sau, chọn máy chủ khác trong Cài đặt › Máy chủ Anisette, hoặc kiểm tra bản cập nhật SideInstaller.",
     "Device IP": "IP thiết bị",
     "Advanced": "Nâng cao",
+    "Refresh with profiles only": "Chỉ gia hạn bằng hồ sơ",
+    "A refresh installs only a new provisioning profile, which saves space and time. When the new profile can't replace the old one, the app is signed and installed again as usual.":
+        "Việc gia hạn chỉ cài một hồ sơ cấp phép mới, giúp tiết kiệm dung lượng và thời gian. Khi hồ sơ mới không thể thay cho hồ sơ cũ, ứng dụng sẽ được ký và cài đặt lại như thường lệ.",
     "Clear": "Xóa hết",
     "Activity Log (%d)": "Nhật ký hoạt động (%d)",
     "Verbose logging": "Nhật ký chi tiết",
@@ -810,6 +824,8 @@ let vietnameseStrings: [String: String] = [
     "Not signed in.": "Chưa đăng nhập.",
     "No SideStore IPA downloaded.": "Chưa tải tệp IPA của SideStore.",
     "Signing failed: %@": "Ký ứng dụng thất bại: %@",
+    "SideInstaller lost the connection to Apple while signing the app. Nothing is wrong with the app or your Apple ID: check the internet connection, then try again. On mobile data, Wi-Fi is more reliable.":
+        "SideInstaller mất kết nối với Apple khi đang ký ứng dụng. Ứng dụng và Apple ID của bạn không có vấn đề gì: hãy kiểm tra kết nối internet rồi thử lại. Khi dùng dữ liệu di động, Wi-Fi ổn định hơn.",
     "No signed bundle to install.": "Không có gói đã ký nào để cài đặt.",
     "Device link dropped — reconnect.":
         "Mất liên kết với thiết bị — hãy kết nối lại.",
@@ -956,6 +972,8 @@ let vietnameseStrings: [String: String] = [
         "iOS chỉ cho phép ba ứng dụng ký bằng Apple ID miễn phí trên một iPhone cùng lúc, và đã từ chối ứng dụng thứ tư.",
     "Expired apps count too. Delete one you no longer need from the Home Screen.":
         "Ứng dụng đã hết hạn cũng được tính. Hãy xóa một ứng dụng bạn không cần nữa khỏi Màn hình chính.",
+    "Not on the Home Screen? Tools › Sideloaded apps lists them all. Delete it from the App Library, or in Settings › General › iPhone Storage.":
+        "Không có trên Màn hình chính? Công cụ › Ứng dụng sideload liệt kê tất cả. Hãy xóa nó trong Thư viện ứng dụng, hoặc trong Cài đặt › Cài đặt chung › Dung lượng iPhone.",
 
     // Guide: import a pairing file
 
@@ -1522,6 +1540,8 @@ let vietnameseStrings: [String: String] = [
         "iPhone này đang dùng dữ liệu di động, và khi đó iOS đóng cổng ghép nối của nó, nên %@:%d đã từ chối kết nối. Hãy bật Chế độ máy bay, giữ Loopback kết nối rồi thử lại.",
     "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. Check that Loopback is the VPN that's on and that Developer Mode is on (Settings › Privacy & Security › Developer Mode), then try again. If it still fails, restart the iPhone.":
         "Có thứ gì đó ở %@:%d đã nhận kết nối nhưng không trả lời như cổng ghép nối của iPhone này, và cũng không có cổng nào khác trả lời như vậy. Hãy kiểm tra rằng VPN đang bật là Loopback và Chế độ nhà phát triển đang bật (Cài đặt › Quyền riêng tư & Bảo mật › Chế độ nhà phát triển) rồi thử lại. Nếu vẫn lỗi, hãy khởi động lại iPhone.",
+    "Something at %@:%d took the connection but didn't answer as this iPhone's pairing port, and no other port answered as one either. The iPhone's pairing service isn't answering. Close any other pairing or sideloading app, tap “Regenerate” under Tools › Pairing to pair this iPhone again, then try again. If it still fails, restart the iPhone and check that Loopback is the VPN that's on.":
+        "Có thứ gì đó ở %@:%d đã nhận kết nối nhưng không trả lời như cổng ghép nối của iPhone này, và cũng không có cổng nào khác trả lời như vậy. Dịch vụ ghép nối của iPhone không phản hồi. Hãy đóng mọi ứng dụng ghép nối hoặc sideload khác, chạm “Tạo lại” trong Công cụ › Ghép nối để ghép nối lại iPhone này, rồi thử lại. Nếu vẫn lỗi, hãy khởi động lại iPhone và kiểm tra rằng VPN đang bật là Loopback.",
     "LocalDevVPN isn't installed, and it's gone from the App Store. Turn on Loopback in WireGuard instead: SideInstaller's Settings › Loopback shows how.":
         "Chưa cài LocalDevVPN, và nó đã bị gỡ khỏi App Store. Thay vào đó, hãy bật Loopback trong WireGuard: Cài đặt › Loopback trong SideInstaller hướng dẫn cách làm.",
     "This iPhone hung up on the connection: from iOS 26.4 on, it does that to lockdown pairing files like this one when they come through Loopback. See the steps above.":
@@ -1744,6 +1764,8 @@ let vietnameseStrings: [String: String] = [
         "Hồ sơ cấp phép “%@” của bạn không có iPhone này (%@). Hãy thêm iPhone vào hồ sơ trong tài khoản nhà phát triển, rồi tải lại hồ sơ và nhập trong Cài đặt › Ký.",
     "“%@” has run out. Import a new certificate and profile under Settings › Signing, or pick your Apple ID there.":
         "“%@” đã hết hạn. Hãy nhập chứng chỉ và hồ sơ mới trong Cài đặt › Ký, hoặc chọn Apple ID của bạn ở đó.",
+    "SideStore can't be signed with your certificate: its profile has no SideStore app group, and SideStore won't start without one. Pick your Apple ID under Settings › Signing, then install SideStore again.":
+        "Không thể ký SideStore bằng chứng chỉ của bạn: hồ sơ của chứng chỉ không có nhóm ứng dụng SideStore, và SideStore sẽ không khởi động nếu thiếu nhóm đó. Hãy chọn Apple ID của bạn trong Cài đặt › Ký, rồi cài lại SideStore.",
     "Couldn't import the certificate from that link: %@": "Không thể nhập chứng chỉ từ liên kết đó: %@",
     "Its signing lasts until %@, when your certificate or profile runs out.":
         "Chữ ký của nó có hiệu lực đến %@, khi chứng chỉ hoặc hồ sơ của bạn hết hạn.",
@@ -1751,7 +1773,6 @@ let vietnameseStrings: [String: String] = [
         "Chạm vào “%@” trong mục “Ứng dụng doanh nghiệp”, rồi chạm vào Tin cậy.",
     "Next: set up %@": "Tiếp theo: thiết lập %@",
     "Signs with your certificate “%@”": "Ký bằng chứng chỉ của bạn “%@”",
-    "%@ is installed. Open it from your Home Screen.": "%@ đã được cài đặt. Hãy mở từ Màn hình chính.",
     "A link sent SideInstaller a certificate and its provisioning profile. Only import them if you asked for them: Install and refreshes will sign with them in place of your Apple ID. You can switch back under Settings › Signing.":
         "Một liên kết đã gửi cho SideInstaller một chứng chỉ và hồ sơ cấp phép của nó. Chỉ nhập nếu chính bạn đã yêu cầu: việc cài đặt và gia hạn sẽ ký bằng chúng thay cho Apple ID của bạn. Bạn có thể chuyển lại trong Cài đặt › Ký.",
     "Refreshed.": "Đã gia hạn.",
@@ -1828,4 +1849,28 @@ let vietnameseStrings: [String: String] = [
         "Bản mới đã có chứng chỉ và tệp ghép đôi của bạn, và sẽ đề nghị gỡ bản này.",
     "It's signed with “%@” until %@, and has your certificate and pairing file. The old copy can go: removing it deletes its data too.":
         "Bản này được ký bằng “%@” đến %@, và đã có chứng chỉ cùng tệp ghép đôi của bạn. Bản cũ có thể gỡ đi: gỡ nó cũng xóa dữ liệu của nó.",
+    // Certificates › Import Certificate (a .p12 from another device)
+    "Exported this Apple ID's certificate on another iPhone or iPad? Import the .p12 file and SideInstaller signs with it here too, so on a free Apple ID neither device has to revoke the other's.":
+        "Bạn đã xuất chứng chỉ của Apple ID này trên một iPhone hoặc iPad khác? Hãy nhập tệp .p12 và SideInstaller cũng ký bằng chứng chỉ đó ở đây, nên với Apple ID miễn phí, không thiết bị nào phải thu hồi chứng chỉ của thiết bị kia.",
+    "The password chosen when the certificate was exported. Leave it empty if there was none.":
+        "Mật khẩu đã chọn khi xuất chứng chỉ. Để trống nếu không có mật khẩu.",
+    "That certificate isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed.":
+        "Chứng chỉ đó không thuộc Apple ID này: nó đã bị thu hồi, hoặc thuộc một Apple ID khác. Không có gì bị thay đổi.",
+    "That file couldn't be opened: the password is wrong, or it isn't a .p12 certificate. Nothing was changed.":
+        "Không mở được tệp đó: mật khẩu sai, hoặc đó không phải chứng chỉ .p12. Không có gì bị thay đổi.",
+    "Choose File": "Chọn tệp",
+    "Pause to switch VPNs":
+        "Tạm dừng để đổi VPN",
+    "For where Apple is only reached through another VPN: iOS runs one VPN at a time. Install then waits while you switch to your VPN for the Apple sign-in, the download and the signing, and again while you switch back to Loopback to install.":
+        "Dành cho nơi chỉ truy cập được Apple qua một VPN khác: iOS chỉ chạy một VPN tại một thời điểm. Khi bật, quá trình cài đặt sẽ chờ bạn chuyển sang VPN của mình để đăng nhập Apple, tải về và ký, rồi chờ lần nữa để bạn chuyển lại Loopback và cài đặt.",
+    "Switch to your VPN":
+        "Chuyển sang VPN của bạn",
+    "SideInstaller has what it needs from this iPhone for now. Next it signs in to Apple, downloads the app and has Apple sign it.":
+        "SideInstaller tạm thời đã có những gì cần từ iPhone này. Tiếp theo, nó đăng nhập Apple, tải ứng dụng về và nhờ Apple ký.",
+    "Turn on the VPN you reach Apple with. iOS turns Loopback off by itself.":
+        "Bật VPN bạn dùng để truy cập Apple. iOS sẽ tự tắt Loopback.",
+    "Come back here and tap Continue. SideInstaller asks for Loopback again when it's time to install.":
+        "Quay lại đây và chạm vào Tiếp tục. SideInstaller sẽ yêu cầu Loopback lần nữa khi đến lúc cài đặt.",
+    "Turn on your own VPN, then open SideInstaller and tap Continue.":
+        "Bật VPN của bạn, rồi mở SideInstaller và chạm vào Tiếp tục.",
 ]
