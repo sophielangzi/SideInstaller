@@ -886,9 +886,10 @@ final class LocationManager: ObservableObject {
     /// Runs setup in the background: downloads the disk image, mounts it if the
     /// device has none, and opens the DVT session.
     ///
-    /// Called when the page opens. Without a tunnel it stops after the
-    /// download, since opening the page doesn't start LocalDevVPN. Failures are
-    /// only logged; `simulate` repeats the setup and shows errors to the user.
+    /// Called when the page opens. With this iPhone out of reach it stops after
+    /// the download, since opening the page doesn't start LocalDevVPN. Failures
+    /// are only logged; `simulate` repeats the setup and shows errors to the
+    /// user.
     ///
     /// Uses its own task, so leaving the page doesn't cancel it.
     func prepareQuietly() {
@@ -909,8 +910,8 @@ final class LocationManager: ObservableObject {
 
     /// Download the image if it's missing, mount it if the device has none, and
     /// open the location session. Every step is a no-op once it has run, so this
-    /// is cheap to call again. `quietly` leaves the device alone unless the
-    /// tunnel is already up.
+    /// is cheap to call again. `quietly` leaves the device alone unless it can
+    /// be reached as things are.
     private func ensureReady(quietly: Bool = false) async throws {
         guard stage != .ready else { return }
         // Only what the user asked for offers Mobile Data Mode.
@@ -931,7 +932,7 @@ final class LocationManager: ObservableObject {
         }
         if quietly {
             engine.refreshNetworkStatus()
-            guard engine.vpnConnected else {
+            guard engine.readsDeviceQuietly else {
                 stage = .notReady
                 return
             }
@@ -1602,7 +1603,7 @@ struct LocationView: View {
 
     /// Set location and the saved places need the same things.
     private var canSetLocation: Bool {
-        !manager.isBusy && engine.tunnelAvailable && !engine.isRunning
+        !manager.isBusy && engine.canConnect && !engine.isRunning
     }
 
     var body: some View {
@@ -1610,9 +1611,8 @@ struct LocationView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     header.cascadeItem(0)
-                    // No note when Set location starts LocalDevVPN itself.
-                    if !engine.tunnelAvailable {
-                        vpnNote.cascadeItem(1)
+                    if engine.showsConnectionNote {
+                        PanelCard { ConnectionNote() }.cascadeItem(1)
                     }
                     mapCard.cascadeItem(2)
                         .id(Self.mapCardID)
@@ -1626,7 +1626,7 @@ struct LocationView: View {
                 .pageColumn()
                 .animation(.smooth(duration: 0.35), value: manager.stage)
                 .animation(.smooth(duration: 0.3), value: manager.isBusy)
-                .animation(.smooth(duration: 0.3), value: engine.vpnConnected)
+                .animation(.smooth(duration: 0.3), value: engine.reach)
                 .animation(.smooth(duration: 0.3), value: manager.savedPlaces)
                 .animation(.smooth(duration: 0.3), value: manager.isPlayingRoute)
                 .animation(.smooth(duration: 0.3), value: manager.isRoutePaused)
@@ -1717,19 +1717,6 @@ struct LocationView: View {
                        color: Theme.positive)
         } else {
             StatusDot(text: L("Not simulating"), color: Theme.warning, idle: true)
-        }
-    }
-
-    private var vpnNote: some View {
-        PanelCard {
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "shield.lefthalf.filled")
-                    .foregroundStyle(Theme.negative)
-                Text(L("Turn on Loopback. Spoofing runs over it, like everything else here."))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 

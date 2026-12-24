@@ -37,6 +37,17 @@ final class DeviceConnection {
 
     var isConnected: Bool { adapter != nil && handshake != nil }
 
+    /// How the tunnel open now reached this iPhone.
+    enum Route {
+        /// With no VPN: `connectDirectLockdown`.
+        case direct
+        /// Through the loopback VPN, the backup connection.
+        case backup
+    }
+
+    /// The route of the last tunnel `connect` opened to this iPhone.
+    private(set) var route = Route.direct
+
     /// Set while Mobile Data Mode is on (`MobileDataMode`): `connect` then
     /// keeps the tunnel open now, while it still answers, instead of opening a
     /// new one, since on mobile data alone iOS refuses new ones.
@@ -116,9 +127,15 @@ final class DeviceConnection {
             // this iPhone with itself makes an RPPairing record instead, which
             // only iOS 27 can do.
             if lockdownRouteClosed { return Engine.deviceCanSelfPair }
-            return kind != TunnelFailureHostsRefused
-                && kind != TunnelFailureTimeout
-                && kind != TunnelFailureRsdUnreachable
+            return !neverReachedDevice
+        }
+
+        /// True when nothing got through to the iPhone, so what's missing or
+        /// wrong is the way there: the loopback VPN, or its Device IP.
+        var neverReachedDevice: Bool {
+            kind == TunnelFailureHostsRefused
+                || kind == TunnelFailureTimeout
+                || kind == TunnelFailureRsdUnreachable
         }
     }
 
@@ -187,27 +204,24 @@ final class DeviceConnection {
         switch kind {
         case TunnelFailureHostsRefused:
             return """
-                The device answered on the RSD port at \(deviceIP), then the tunnel port \
-                it opened was unreachable on that same address — dropped or refused, \
-                across \(tried). The device is there; what's in front of it is forwarding \
-                some ports and not others. The tunnel opens on a fresh high port every \
-                attempt, so a rule-based proxy that forwards the RSD port alone can never \
-                cover it. Use a loopback VPN that blanket-forwards every port on the RSD \
-                subnet. Re-pairing won't help — the pairing is fine.
+                This iPhone answered at \(deviceIP), then the port it opened for the \
+                connection couldn't be reached there (tried \(tried)). The VPN that's on \
+                forwards some ports and not others. Turn it off, so SideInstaller can \
+                connect by itself, or use Loopback in WireGuard: Settings › Backup \
+                connection shows how. The pairing is fine, so pairing again won't help.
                 """
         case TunnelFailureTimeout:
             return """
-                The tunnel port never answered and never refused on any address \
-                (\(tried)) — the connection is being swallowed rather than rejected. \
-                That's usually a VPN or firewall dropping traffic on the RSD subnet. \
-                Check the VPN is still up, then try again.
+                This iPhone's connection port never answered (tried \(tried)). Something \
+                is dropping the connection, usually a VPN or a firewall app. Turn it off, \
+                then try again.
                 """
         case TunnelFailureTlsHandshake:
             return """
                 Something accepted the tunnel connection but failed the encrypted \
                 handshake on top of it. Either another process holds that port, or this \
                 pairing file's key no longer matches the device. Pair again, and if that \
-                doesn't take, restart the loopback VPN.
+                doesn't help, restart this iPhone.
                 """
         case TunnelFailurePairVerify:
             return """
@@ -237,12 +251,7 @@ final class DeviceConnection {
                Loopback.current(deviceIP: deviceIP) == .wireGuard {
                 return Loopback.wireGuardTakenMessage
             }
-            return """
-                Couldn't reach the device at \(deviceIP):\(port) at all. \
-                Loopback is most likely off (WireGuard, or LocalDevVPN), \
-                or Device IP isn't the address it carries: 10.7.0.1 by default, \
-                the tunnel's other end, not this iPhone's own.
-                """
+            return Loopback.notOnMessage(deviceIP: deviceIP)
         default:
             return """
                 The tunnel didn't come up, and the failure didn't match any known cause. \
@@ -287,7 +296,7 @@ final class DeviceConnection {
             ?? fail(String(describing: error))
         return TunnelError(
             kind: TunnelFailureRsdUnreachable,
-            advice: L("iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Advanced, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.",
+            advice: L("iOS refused the connection to %@ on this iPhone, before anything was sent. It does that for this iPhone's own addresses, like the tunnel's own end. Device IP, in Settings › Backup connection, has to be the tunnel's other end: 10.7.0.1, the default. If it already is, turn Loopback off and on again, then try again.",
                       deviceIP),
             underlying: raw)
     }
@@ -313,16 +322,27 @@ final class DeviceConnection {
     private func lockdownClosed(_ error: Error) -> TunnelError {
         let raw = (error as? FFIError) ?? fail(String(describing: error))
         let advice = Engine.deviceCanSelfPair
-            ? L("This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one, when they come through Loopback. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.")
-            : L("This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, when they come through Loopback, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.")
+            ? L("This iPhone hung up on the connection as soon as it opened. From iOS 26.4 on it does that to lockdown pairing files, like this one. Pair this iPhone with itself instead: tap “Regenerate” under Tools › Pairing, or tap Install, which pairs it first.")
+            : L("This iPhone hung up on the connection as soon as it opened. Since iOS 26.4 it does that to lockdown pairing files, like this one, so a new one of the same kind won't help. A remote pairing file still works: on a computer, open idevice_pair, choose “Remote pairing”, click “Create”, then “Save to file…”, and import the file under “Pairing file”.")
         return TunnelError(kind: TunnelFailureOther, advice: ErrorHelp.explained(advice),
                            underlying: raw, lockdownRouteClosed: true)
     }
 
     // MARK: Connect / disconnect
 
-    /// Opens the loopback tunnel and RSD handshake using the routes the pairing
-    /// file supports. Both routes produce the same adapter + handshake:
+    /// Whether `connect` goes over the backup connection before the direct
+    /// route: only once the direct route failed from the addresses this iPhone
+    /// has now, with the backup on and a pairing file that opens it on this
+    /// iOS. Dialling the direct route again first could take its 10 s each time.
+    static func triesBackupFirst(directFailed: Bool, backupOn: Bool, hasRemotePairing: Bool,
+                                 lockdownWorks: Bool) -> Bool {
+        directFailed && backupOn && (hasRemotePairing || lockdownWorks)
+    }
+
+    /// Opens the tunnel and RSD handshake to this iPhone: over the direct route
+    /// (`connectDirectLockdown`), which needs no VPN, or when that doesn't open,
+    /// over the loopback VPN, using the routes the pairing file supports. All of
+    /// them produce the same adapter + handshake. The loopback's two:
     ///
     /// - **RPPairing** (`tunnel_create_rppairing`): connects to the device's
     ///   remote-pairing listener with an Ed25519 record, from on-device pairing
@@ -358,6 +378,24 @@ final class DeviceConnection {
         guard kind.isUsable else {
             throw fail("\((pairingFilePath as NSString).lastPathComponent) isn't a pairing file: it carries neither a remote-pairing key pair nor a lockdown pair record.")
         }
+
+        // Direct route first: a CoreDeviceProxy tunnel to this iPhone's own
+        // lockdownd with no VPN, on Wi-Fi or Personal Hotspot. It reaches only
+        // this iPhone's own lockdownd, so it never runs for another iPhone's
+        // file (Side by Side, the one caller that can't mint). A failure here
+        // just falls through to the backup's routes below, so it isn't the
+        // error the user is shown.
+        let backupOn = NetworkStatus.loopbackTunnelUp(deviceIP: deviceIP)
+        let goesDirect = allowLockdownMinting && DirectLockdownTransport.isAvailable
+        let backupFirst = goesDirect && Self.triesBackupFirst(
+            directFailed: DirectLockdownTransport.failedHere(), backupOn: backupOn,
+            hasRemotePairing: kind.hasRemotePairing, lockdownWorks: Engine.lockdownWorksOverLoopback)
+        if backupFirst {
+            Engine.shared.log("The direct route didn't open on this network before, and the backup connection is on: using that first.")
+        } else if goesDirect, opensDirectly(deviceIP: deviceIP, hostname: hostname) {
+            return
+        }
+
         // Prefer RPPairing where lockdownd hangs up on the loopback (iOS 26.4
         // and later, so every iOS that pairs itself), lockdown otherwise. With
         // one record, use its route only.
@@ -377,6 +415,9 @@ final class DeviceConnection {
         let lockdownClosedHere = allowLockdownMinting && !Engine.lockdownWorksOverLoopback
         for (index, useRemotePairing) in routes.enumerated() {
             do {
+                if allowLockdownMinting {
+                    try requireInReach(deviceIP, port: useRemotePairing ? Self.rsdPort : Self.lockdownPort)
+                }
                 if useRemotePairing {
                     // Another iPhone's listener (Side by Side, the one caller
                     // that can't mint) isn't this iPhone's, so it isn't probed
@@ -389,6 +430,11 @@ final class DeviceConnection {
                     try connectCoreDeviceProxy(deviceIP: deviceIP,
                                                pairingFilePath: pairingFilePath,
                                                hostname: hostname)
+                }
+                if allowLockdownMinting {
+                    route = backupOn ? .backup : .direct
+                    // Reached with no VPN on all the same, so none is needed here.
+                    if !backupOn { DirectLockdownTransport.dialEnded(opened: true) }
                 }
                 return
             } catch {
@@ -410,17 +456,50 @@ final class DeviceConnection {
         // which lockdownd can create directly on its own port (before iOS 26.4).
         if canMintLockdownRecord {
             do {
+                try requireInReach(deviceIP, port: Self.lockdownPort)
                 try connectByMintingLockdownRecord(deviceIP: deviceIP, hostname: hostname)
+                route = backupOn ? .backup : .direct
                 return
             } catch {
                 Engine.shared.log("Pairing with lockdown didn't open a tunnel either (\(error)).")
             }
         }
+        // The backup is on and doesn't get through: the direct route may by now.
+        if backupFirst, opensDirectly(deviceIP: deviceIP, hostname: hostname) { return }
         guard let firstFailure else { throw fail("no tunnel route available for this pairing file") }
         if Self.wasBlockedLocally(firstFailure) {
             throw blockedLocally(firstFailure, deviceIP: deviceIP)
         }
         throw firstFailure
+    }
+
+    /// Dials the direct route, and keeps whether it opened for what's dialled
+    /// and said next (`DirectLockdownTransport.failedHere`).
+    private func opensDirectly(deviceIP: String, hostname: String) -> Bool {
+        do {
+            try connectDirectLockdown(deviceIP: deviceIP, hostname: hostname)
+            DirectLockdownTransport.dialEnded(opened: true)
+            route = .direct
+            return true
+        } catch {
+            DirectLockdownTransport.dialEnded(opened: false)
+            Engine.shared.log("Direct lockdown route didn't come up (\(error)).")
+            return false
+        }
+    }
+
+    /// With no VPN carrying `deviceIP`, asks first whether anything takes a
+    /// connection there, and throws `RsdUnreachable` when nothing does. The
+    /// loopback's routes would find out too, but only after waiting for as long
+    /// as TCP does, or knocking on every port of whatever holds that address on
+    /// the network. The backup is asked for in a moment this way.
+    private func requireInReach(_ deviceIP: String, port: UInt16) throws {
+        guard NetworkStatus.tunnelSource(to: deviceIP) == nil else { return }
+        let reach = NetworkStatus.probeConnect(host: deviceIP, port: port, timeout: 1500)
+        if case .connected = reach { return }
+        let raw = fail("no VPN carries \(deviceIP), and nothing answers at port \(port) (\(reach))")
+        throw TunnelError(kind: TunnelFailureRsdUnreachable,
+                          advice: ConnectionHelp.couldNotConnect, underlying: raw)
     }
 
     /// The RPPairing route: straight to the device's remote-pairing listener.
@@ -502,7 +581,7 @@ final class DeviceConnection {
                     advice: wireGuard
                         ? L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, then try again: WireGuard stops in Airplane Mode, so it can't loop the connection back on mobile data.",
                             deviceIP, Int(port))
-                        : L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Turn on Airplane Mode, keep Loopback connected, then try again.",
+                        : L("This iPhone is on mobile data, and iOS keeps its pairing port closed then, so %@:%d refused the connection. Join Wi-Fi, or turn on Airplane Mode with LocalDevVPN connected, then try again.",
                             deviceIP, Int(port)),
                     underlying: failure.raw,
                     refusedOnMobileData: true)
@@ -783,6 +862,100 @@ final class DeviceConnection {
         adapter = newAdapter
         handshake = newHandshake
         heartbeat = newHeartbeat
+    }
+
+    /// The direct route: a CoreDeviceProxy tunnel over a socket to this
+    /// iPhone's own lockdownd, opened **without a loopback VPN** by
+    /// `DirectLockdownTransport` (Wi-Fi or Personal Hotspot).
+    ///
+    /// CoreDeviceProxy rides a single lockdown socket and then multiplexes every
+    /// service over the RSD tunnel it builds, so the only connection that must
+    /// get past lockdownd's 26.4+ peer check is this first one — which is
+    /// exactly what the lo0-bound, on-link-sourced socket is for. No pairing
+    /// record is read here: the socket itself is the transport, and the RSD
+    /// services authenticate as they do over the VPN route. The heartbeat runs
+    /// over the RSD tunnel (`heartbeat_connect_rsd`), not a loopback provider,
+    /// so nothing in this path needs the VPN.
+    ///
+    /// Works on an iPhone 16 on iOS 27.3.1 with no loopback VPN; not run on
+    /// anything below 27. On any failure the caller falls back to the
+    /// loopback-VPN routes, so this can only add a way through, never remove one.
+    private func connectDirectLockdown(deviceIP: String, hostname: String) throws {
+        guard let opened = DirectLockdownTransport.dial() else {
+            throw fail(DirectLockdownTransport.isAvailable
+                ? "lockdownd didn't take a direct connection from this iPhone's Wi-Fi or Personal Hotspot address"
+                : "no direct path to lockdownd: this iPhone has no Wi-Fi or Personal Hotspot address to source from")
+        }
+        // idevice_from_fd works on a duplicate, so this one stays ours. It cuts
+        // the connection off when the tunnel isn't up in time, and is closed
+        // whichever way that goes: left open, it'd keep the connection to
+        // lockdownd up after the tunnel, one more for every connect.
+        let limit = DirectLockdownTransport.SetupLimit(closing: opened.fd, after: 10)
+        defer { limit.end() }
+        Engine.shared.log("Direct lockdown: socket to lockdownd:\(DirectLockdownTransport.lockdownPort) over \(opened.candidate.name) (\(opened.candidate.role)), no VPN.")
+
+        var device: OpaquePointer?
+        try hostname.withCString { label in
+            try check(idevice_from_fd(opened.fd, label, &device), "idevice_from_fd failed")
+        }
+        guard let device else { throw fail("idevice handle from fd was null") }
+
+        var proxy: OpaquePointer?
+        // core_device_proxy_new consumes the idevice handle.
+        try check(core_device_proxy_new(device, &proxy),
+                  "CoreDeviceProxy didn't start on the direct lockdown socket")
+        guard let proxy else { throw fail("CoreDeviceProxy handle was null") }
+        var proxyOwned = true
+        defer { if proxyOwned { core_device_proxy_free(proxy) } }
+
+        var rsdPortValue: UInt16 = 0
+        try check(core_device_proxy_get_server_rsd_port(proxy, &rsdPortValue),
+                  "CoreDeviceProxy didn't report an RSD port")
+
+        var newAdapter: OpaquePointer?
+        // create_tcp_adapter consumes the proxy handle.
+        try check(core_device_proxy_create_tcp_adapter(proxy, &newAdapter),
+                  "CoreDeviceProxy adapter failed")
+        proxyOwned = false
+        guard let newAdapter else { throw fail("CoreDeviceProxy adapter was null") }
+        var adapterOwned = true
+        defer { if adapterOwned { adapter_free(newAdapter) } }
+
+        var stream: OpaquePointer?
+        try check(adapter_connect(newAdapter, rsdPortValue, &stream),
+                  "couldn't open the RSD stream on the direct tunnel")
+        guard let stream else { throw fail("RSD stream was null") }
+        var streamOwned = true
+        defer { if streamOwned { idevice_stream_free(stream) } }
+
+        var newHandshake: OpaquePointer?
+        // rsd_handshake_new consumes the stream.
+        try check(rsd_handshake_new(stream, &newHandshake),
+                  "RSD handshake failed on the direct tunnel")
+        streamOwned = false
+        guard let newHandshake else { throw fail("RSD handshake was null") }
+
+        // From here the adapter + handshake belong to this connection.
+        // `disconnect` tears down any previous tunnel and its heartbeat first;
+        // the new tunnel is already fully up, so that's safe.
+        adapterOwned = false
+        disconnect()
+        adapter = newAdapter
+        handshake = newHandshake
+
+        // Keep the tunnel alive the same way the debugger session does: over
+        // the RSD tunnel, needing no loopback provider.
+        var hbClient: OpaquePointer?
+        if let error = ffiError(heartbeat_connect_rsd(newAdapter, newHandshake, &hbClient),
+                                "heartbeat_connect_rsd failed") {
+            Engine.shared.log("Direct lockdown: heartbeat didn't start (\(error)). iOS may close the tunnel within seconds.")
+        } else if let hbClient {
+            heartbeat = LockdownHeartbeat(
+                client: hbClient, deviceIP: deviceIP,
+                label: "Direct lockdown heartbeat",
+                endedAdvice: "iOS closes the direct tunnel within seconds without it.")
+        }
+        Engine.shared.log("Direct lockdown: tunnel up over CoreDeviceProxy (RSD port \(rsdPortValue)), no VPN.")
     }
 
     /// Connects to lockdownd's heartbeat through `provider` and answers it on a
