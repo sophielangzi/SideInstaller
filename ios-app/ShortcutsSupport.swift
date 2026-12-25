@@ -37,9 +37,7 @@ enum Shortcuts {
     /// into the message the app would show for it. Nothing runs before the
     /// terms are accepted, as in the app.
     static func run<T>(_ action: String, _ work: () async throws -> T) async throws -> T {
-        guard UserDefaults.standard.bool(forKey: SetupView.acceptedTermsKey) else {
-            throw ShortcutError(L("Open SideInstaller and accept its terms first."))
-        }
+        try requireAcceptedTerms()
         let engine = Engine.shared
         engine.log("Shortcuts: \(action)")
         do {
@@ -57,6 +55,15 @@ enum Shortcuts {
         }
     }
 
+    /// Stops an action while the terms aren't accepted. `run` checks it; an
+    /// action that asks something before `run` checks it first, so nobody is
+    /// asked to confirm what is then turned down.
+    static func requireAcceptedTerms() throws {
+        guard UserDefaults.standard.bool(forKey: SetupView.acceptedTermsKey) else {
+            throw ShortcutError(L("Open SideInstaller and accept its terms first."))
+        }
+    }
+
     /// True while SideInstaller is on screen.
     static var isInForeground: Bool {
         UIApplication.shared.applicationState == .active
@@ -70,10 +77,10 @@ enum Shortcuts {
 
     // MARK: Tunnel
 
-    /// Makes sure this iPhone can be reached. On Wi-Fi or Personal Hotspot
-    /// SideInstaller connects by itself; without either, the action stops and
-    /// asks for one. What's left is the backup connection, on a Wi-Fi with
-    /// nothing to connect over: in the background nothing else can be opened,
+    /// Makes sure this iPhone can be reached. Where the pairing file allows it,
+    /// SideInstaller connects by itself on Wi-Fi or Personal Hotspot; with no
+    /// network, the action stops and asks for one. What's left is the loopback,
+    /// which any other pairing file needs: in the background nothing else can be opened,
     /// so with “Start LocalDevVPN when needed” on, it asks to bring
     /// SideInstaller forward; what runs next opens LocalDevVPN and comes back.
     /// If not, the action says how to set the backup up. WireGuard is up by its
@@ -84,7 +91,8 @@ enum Shortcuts {
         if engine.directConnectionAvailable { return }
         guard !engine.backupWorksHere else {
             if await engine.wireGuardProblem() != nil {
-                throw ShortcutError(Loopback.notOnMessage(deviceIP: engine.deviceHost))
+                throw ShortcutError(Loopback.notOnMessage(deviceIP: engine.deviceHost,
+                                                          opensDirectly: engine.pairingOpensDirectly))
             }
             try await offerMobileDataMode(for: intent)
             return

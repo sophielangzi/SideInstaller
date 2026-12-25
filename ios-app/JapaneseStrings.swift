@@ -482,6 +482,10 @@ let japaneseStrings: [String: String] = [
         "%@ をあなたの Apple ID で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残り、7日間が数え直されます。",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d 個のアプリをあなたの Apple ID で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残り、7日間が数え直されます。",
+    "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
+        "%@ を自分の証明書で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残ります。",
+    "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
+        "%d 個のアプリを自分の証明書で署名し直し、この端末にあるコピーに上書きインストールします。データはそのまま残ります。",
     "%d app can be signed again from an IPA already on this iPhone.":
         "この iPhone にある IPA から %d 個のアプリを署名し直せます。",
     "%d apps can be signed again from IPAs already on this iPhone.":
@@ -796,6 +800,13 @@ let japaneseStrings: [String: String] = [
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "SideInstaller に戻り、「インストール」で「カスタム .ipa」を選んでから「.ipa をインポート」をタップし、ファイルを選択してください。SideInstaller は %@ を認識し、自分でダウンロードした場合と同じように設定します。",
     "Get the .ipa": ".ipa を入手",
+    "That code didn't match": "コードが一致しません",
+    "Tap “Pair with SideInstaller” again for a new code.":
+        "もう一度「SideInstaller とペアリング」をタップすると、新しいコードが表示されます。",
+    "In Settings, tap “Pair with SideInstaller” again.":
+        "「設定」で、もう一度「SideInstaller とペアリング」をタップしてください。",
+    "Type the new 6-digit code SideInstaller shows you. It isn’t your iPhone’s passcode, and the old code no longer works.":
+        "SideInstaller に表示される新しい 6 桁のコードを入力してください。iPhone のパスコードではありません。前のコードは使えなくなっています。",
     "Pair this iPhone in Settings": "「設定」でこの iPhone をペアリング",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
         "「設定」アプリを開き、「プライバシーとセキュリティ › デベロッパモード」に進んでください。",
@@ -1304,6 +1315,8 @@ let japaneseStrings: [String: String] = [
         "再生中のルートはありません。",
     "Open SideInstaller and accept its terms first.":
         "先に SideInstaller を開いて、利用規約に同意してください。",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "SideInstaller のペアリングファイルを渡しますか？これを持つ人は、この iPhone に App をインストールし、そのデータを読み取り、デバッグできます。渡す先を信頼できる場合のみ続けてください。",
     "Pick where the route starts, or set a location first.":
         "ルートの出発地点を選ぶか、先に位置情報を設定してください。",
     "Route started: %@, about %@.":
@@ -1521,6 +1534,18 @@ let japaneseStrings: [String: String] = [
         "インポートしたペアリングファイルは lockdown 形式です。iOS 26.4 以降、この iPhone は lockdown 形式のファイルを使うアプリを切断するため、このファイルでは接続できず、同じ形式で作り直しても同じです。",
     "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
         "WireGuard はオンですが、何も返ってきません。WireGuard で「Loopback」という名前のトンネルをオンにして、もう一度お試しください。",
+    "Turn on Loopback": "Loopback をオンにする",
+    "Set up Loopback": "Loopback を設定",
+    "Loopback is off": "Loopback はオフ",
+    "Wi-Fi off": "Wi-Fi はオフ",
+    "iOS only lets SideInstaller connect to this iPhone through a loopback VPN. You set it up once.":
+        "iOS では、SideInstaller はループバック VPN を通してのみこの iPhone に接続できます。設定は一度だけです。",
+    "Loopback isn't on. Turn it on in WireGuard, then try again. If you haven't set it up yet, SideInstaller's Settings show how, under Backup connection.":
+        "Loopback がオンになっていません。WireGuard でオンにしてから、もう一度お試しください。まだ設定していない場合は、SideInstaller の設定の「予備の接続」に手順があります。",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again.":
+        "SideInstaller は Wi-Fi 経由でこの iPhone に接続します。ネットワークに接続してから、もう一度お試しください。",
+    "SideInstaller connects to this iPhone over Wi-Fi, with Loopback on. With a lockdown pairing file made on a computer, it needs no VPN.":
+        "SideInstaller は、Loopback をオンにした状態で、Wi-Fi 経由でこの iPhone に接続します。コンピュータで作成した lockdown ペアリングファイルがあれば、VPN は不要です。",
     "Ready": "準備完了",
     "Backup connection on": "予備の接続がオン",
     "No Wi-Fi or hotspot": "Wi-Fi もインターネット共有もオフ",
@@ -1537,6 +1562,8 @@ let japaneseStrings: [String: String] = [
     "Still not connecting? Use the backup connection:": "まだ接続できない場合は、予備の接続を使います：",
     "You only need this when SideInstaller can't connect to this iPhone by itself.":
         "必要になるのは、SideInstaller が自力でこの iPhone に接続できないときだけです。",
+    "Loopback is a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "Loopback は、無料の WireGuard アプリでオンにする VPN です。この iPhone の中だけで動作し、運ぶのは SideInstaller の接続だけで、インターネットの通信は通りません。",
     "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
         "無料の WireGuard アプリでオンにする VPN「Loopback」を通ります。この iPhone の中だけで動作し、運ぶのは SideInstaller の接続だけで、インターネットの通信は通りません。",
     "Loopback works only on Wi-Fi, and only while SideInstaller is open.":

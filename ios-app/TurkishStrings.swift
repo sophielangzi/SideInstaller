@@ -459,6 +459,10 @@ let turkishStrings: [String: String] = [
         "%@ Apple kimliğinle yeniden imzalanıp bu cihazdaki kopyanın üzerine yüklenecek. Verileri korunur ve yedi günü yeniden başlar.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d uygulama Apple kimliğinle yeniden imzalanıp bu cihazdaki kopyaların üzerine yüklenecek. Verileri korunur ve yedi günleri yeniden başlar.",
+    "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
+        "%@ sertifikanla yeniden imzalanıp bu cihazdaki kopyanın üzerine yüklenecek. Verileri korunur.",
+    "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
+        "%d uygulama sertifikanla yeniden imzalanıp bu cihazdaki kopyaların üzerine yüklenecek. Verileri korunur.",
     "%d app can be signed again from an IPA already on this iPhone.":
         "%d uygulama, bu iPhone'da zaten bulunan bir IPA'dan yeniden imzalanabilir.",
     "%d apps can be signed again from IPAs already on this iPhone.":
@@ -831,6 +835,13 @@ let turkishStrings: [String: String] = [
     "Back in SideInstaller, pick Custom .ipa under Install, tap “Import .ipa” and choose the file. SideInstaller recognizes %@ and sets it up just like its own download.":
         "SideInstaller'a dön, Yükle altında Özel .ipa'yı seç, “.ipa içe aktar”a dokun ve dosyayı seç. SideInstaller %@ olarak tanır ve kendi indirmesi gibi kurar.",
     "Get the .ipa": ".ipa'yı al",
+    "That code didn't match": "Kod eşleşmedi",
+    "Tap “Pair with SideInstaller” again for a new code.":
+        "Yeni bir kod için “SideInstaller ile eşle”ye yeniden dokun.",
+    "In Settings, tap “Pair with SideInstaller” again.":
+        "Ayarlar'da “SideInstaller ile eşle”ye yeniden dokun.",
+    "Type the new 6-digit code SideInstaller shows you. It isn’t your iPhone’s passcode, and the old code no longer works.":
+        "SideInstaller'ın gösterdiği 6 haneli yeni kodu yaz. Bu, iPhone'unun parolası değildir ve eski kod artık geçersizdir.",
     "Pair this iPhone in Settings": "Bu iPhone'u Ayarlar'da eşle",
     "Open the Settings app, then go to Privacy & Security › Developer Mode.":
         "Ayarlar uygulamasını aç, sonra Gizlilik ve Güvenlik › Geliştirici Modu'na git.",
@@ -1253,6 +1264,8 @@ let turkishStrings: [String: String] = [
         "Oynatılan bir rota yok.",
     "Open SideInstaller and accept its terms first.":
         "Önce SideInstaller'ı aç ve koşullarını kabul et.",
+    "Hand over SideInstaller's pairing file? Whoever holds it can install apps on this iPhone, read their data and debug them. Only continue if you trust where it's going.":
+        "SideInstaller'ın eşleme dosyası verilsin mi? Onu elinde tutan kişi bu iPhone'a uygulama yükleyebilir, verilerini okuyabilir ve hata ayıklayabilir. Yalnızca gideceği yere güveniyorsan devam et.",
     "Pick where the route starts, or set a location first.":
         "Rotanın nereden başlayacağını seç ya da önce bir konum ayarla.",
     "Route started: %@, about %@.":
@@ -1472,6 +1485,18 @@ let turkishStrings: [String: String] = [
         "İçe aktardığın eşleme dosyası bir lockdown dosyası. iOS 26.4'ten beri bu iPhone, bu tür dosyaları kullanan uygulamaların bağlantısını keser; bağlanamaz ve aynı türden yenisi de işe yaramaz.",
     "WireGuard is on, but nothing comes back through it. Turn on the tunnel named Loopback in it, then try again.":
         "WireGuard açık ama oradan hiçbir şey geri gelmiyor. İçindeki Loopback adlı tüneli aç, sonra yeniden dene.",
+    "Turn on Loopback": "Loopback'i aç",
+    "Set up Loopback": "Loopback'i kur",
+    "Loopback is off": "Loopback kapalı",
+    "Wi-Fi off": "Wi-Fi kapalı",
+    "iOS only lets SideInstaller connect to this iPhone through a loopback VPN. You set it up once.":
+        "iOS, SideInstaller'ın bu iPhone'a yalnızca bir geri döngü VPN'i üzerinden bağlanmasına izin verir. Bunu bir kez kurarsın.",
+    "Loopback isn't on. Turn it on in WireGuard, then try again. If you haven't set it up yet, SideInstaller's Settings show how, under Backup connection.":
+        "Loopback açık değil. WireGuard'da aç, sonra yeniden dene. Henüz kurmadıysan SideInstaller'ın Ayarlar'ında, Yedek bağlantı altında nasıl yapılacağı gösterilir.",
+    "SideInstaller connects to this iPhone over Wi-Fi. Join a network, then try again.":
+        "SideInstaller bu iPhone'a Wi-Fi üzerinden bağlanır. Bir ağa katıl, sonra yeniden dene.",
+    "SideInstaller connects to this iPhone over Wi-Fi, with Loopback on. With a lockdown pairing file made on a computer, it needs no VPN.":
+        "SideInstaller bu iPhone'a, Loopback açıkken Wi-Fi üzerinden bağlanır. Bilgisayarda oluşturulmuş bir lockdown eşleme dosyasıyla VPN gerekmez.",
     "Ready": "Hazır",
     "Backup connection on": "Yedek bağlantı açık",
     "No Wi-Fi or hotspot": "Wi-Fi veya erişim noktası yok",
@@ -1489,6 +1514,8 @@ let turkishStrings: [String: String] = [
         "Hâlâ bağlanmıyor mu? Yedek bağlantıyı kullan:",
     "You only need this when SideInstaller can't connect to this iPhone by itself.":
         "Buna yalnızca SideInstaller bu iPhone'a kendi başına bağlanamadığında ihtiyacın olur.",
+    "Loopback is a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
+        "Loopback, ücretsiz WireGuard uygulamasında açtığın bir VPN'dir. Bu iPhone'da kalır ve internet trafiğini değil, yalnızca SideInstaller'ın bağlantısını taşır.",
     "It goes through Loopback, a VPN you turn on in the free WireGuard app. It stays on this iPhone and carries only SideInstaller's connection, not your internet traffic.":
         "Ücretsiz WireGuard uygulamasında açtığın bir VPN olan Loopback üzerinden geçer. Bu iPhone'da kalır ve internet trafiğini değil, yalnızca SideInstaller'ın bağlantısını taşır.",
     "Loopback works only on Wi-Fi, and only while SideInstaller is open.":

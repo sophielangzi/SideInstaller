@@ -1162,9 +1162,10 @@ lockdownd's own port (`lockdownPairRecordDirect`) is closed too:
   the cause. This reset isn't new in iOS 27: it started with 26.4, see
   [iOS 26.4+: lockdownd hangs up on loopback connections](#ios-264-lockdownd-hangs-up-on-loopback-connections).
 - `127.0.0.1:62078` and the phone's own Wi-Fi address: `connect` fails with EPERM
-  (os error 1). iOS doesn't let an app reach them.
+  (os error 1) on an ordinary socket. An IPv4-mapped one from the Wi-Fi address
+  gets through, which wasn't known then: see "A VPN-free route to lockdownd".
 
-A classic record would therefore be useless on iOS 27 even if the app had one.
+A classic record is therefore useless through the loopback on iOS 27.
 minimuxer and Feather reach lockdownd at `10.7.0.1:62078`, and
 [SideStore#1532](https://github.com/SideStore/SideStore/issues/1532) reports
 exactly this with a complete computer-made record on iOS 27: every connection
@@ -1330,11 +1331,17 @@ can't be reached this way: the app asks for Wi-Fi or Personal Hotspot there.
 **What we built on it.** `DirectLockdownTransport` (a clean-room reimplementation
 of the socket dance — **no ldprobe code is copied**; ldprobe is AGPL, this repo
 isn't) opens the socket and hands the fd to `idevice_from_fd`.
-`DeviceConnection.connectDirectLockdown` then runs the ordinary CoreDeviceProxy
-chain over it: `core_device_proxy_new` → `…get_server_rsd_port` →
-`…create_tcp_adapter` → `adapter_connect(rsdPort)` → `rsd_handshake_new`, with the
-heartbeat over the RSD tunnel (`heartbeat_connect_rsd`, as the debugger session
-uses), so nothing in the path touches a loopback provider. Every symbol was
+`DeviceConnection.openDirectTunnel` then speaks lockdown over it: `lockdownd_new`
+→ `lockdownd_start_session` with the file's lockdown record →
+`lockdownd_start_service`, dialling the port it gives from the same address
+(`idevice_start_session` when it asks for TLS). It starts
+`com.apple.mobile.heartbeat` first, then CoreDeviceProxy, and runs the ordinary
+chain over that socket: `core_device_proxy_new` → `…get_server_rsd_port` →
+`…create_tcp_adapter` → `adapter_connect(rsdPort)` → `rsd_handshake_new`. Nothing
+in the path touches a loopback provider. Until 2026-12-24 the raw lockdownd socket
+went straight to `core_device_proxy_new`, whose CDTunnel handshake lockdownd
+doesn't speak: it hung up every time (`early eof`, `ConnectionReset`), on every
+iPhone. Every symbol was
 already exported in the pinned FFI — no Rust change, no `build-rust.sh` run.
 `DeviceConnection.connect` tries this route first, on every iOS, for this iPhone's
 own link (never Side by Side, which reaches another iPhone), and falls through to
@@ -1343,19 +1350,40 @@ once it failed from the current addresses and the backup is on, the backup goes
 first and this route last, so a run doesn't pay for the same failure at every
 connect. `DeviceConnection.route` says which one a connection came up over.
 `Engine.directConnectionAvailable` (cached with the rest of the network state, since
-it reads the interface list) says whether it can be dialled: an address to source
-from.
+it reads the interface list) says whether it can be dialled: a pairing file with a
+lockdown record, and an address to source from.
 
-**The loopback VPN is only the backup.** The app's texts call it the *backup
-connection*, and nothing mentions it until this route failed. `Engine.reach` is
-what every page shows, through `ConnectionHelp.status` (the dot) and
-`ConnectionNote` (the card):
+**Which pairing files can use it: only those with a lockdown record.** Measured on
+an iPhone 16 on iOS 27.3.1 (2026-12-24, Wi-Fi, no VPN, a probe in a scratch copy):
+
+- lockdownd answers `QueryType` on a socket from en0's address, bound to lo0 or
+  not. From a loopback address it resets.
+- The remote-pairing listener (49152), which takes an RPPairing record, reset all
+  77 address combinations that connected. The same bytes from a Mac get its normal
+  434-byte answer, so it's the source it turns down, not the message.
+- Without a session `StartService` answers `SessionInactive`, and a session wants a
+  record the iPhone knows (`InvalidHostID` otherwise).
+- `GetValue DevicePublicKey`, which making a lockdown record starts with, answers
+  `GetProhibited`, so the iPhone doesn't look able to make itself one this way.
+  `Pair` itself wasn't tried.
+
+So an iPhone that paired itself (iOS 27, RPPairing alone) has no way in but the
+loopback. `Engine.opensDirectly` is that rule, and `pairingOpensDirectly` its
+answer for the file in use. With no file yet it's false where the iPhone can pair
+itself, since that's the kind it will make.
+
+**The loopback VPN is the backup where the file connects directly, and the way in
+where it doesn't.** In the first case the app calls it the *backup connection*, and
+nothing mentions it until this route failed. In the second the pages ask for
+Loopback before anything is tried. `Engine.reach` is what every page shows, through
+`ConnectionHelp.status` (the dot) and `ConnectionNote` (the card):
 
 | `reach` | When | What it says |
 | --- | --- | --- |
 | `.direct` | there's an address, and it didn't fail from there | Ready |
 | `.backup` | it failed or there's no address, and the loopback is on | Backup connection on |
-| `.needsNetwork` | no Wi-Fi or Personal Hotspot | Join Wi-Fi, or turn on Personal Hotspot |
+| `.needsNetwork` | no Wi-Fi or Personal Hotspot | Join Wi-Fi, or turn on Personal Hotspot (only where the file connects directly) |
+| `.needsLoopback` | the file doesn't connect directly, and the loopback is off | Turn on Loopback |
 | `.needsBackup` | it failed, or that Wi-Fi gives no IPv4 address | the other network first, then the backup |
 
 **Who uses it: everything that opens the device link.** All of it goes through
@@ -1399,9 +1427,12 @@ after 10 s, and the loopback routes get their turn.
 it goes. It used to count it as handed over, which left a connection to lockdownd
 open for every connect.
 
-**On a device:** works with no loopback VPN on an iPhone 16 on iOS 27.3.1
-(2026-12-23, as reported by its user, no logs kept): Pairing on Wi-Fi and on mobile
-data with Personal Hotspot, and Install. **In the simulator:** `DirectLockdownTransportTests` for the
+**On a device:** an iPhone 16 on iOS 27.3.1 (2026-12-24), on Wi-Fi with no VPN and
+a lockdown record made by a Mac: the tunnel came up in 0.11 s, listed 51 user apps,
+took a second connection beside the first, and still answered after 37 s. An earlier
+note here said Pairing and Install worked with no VPN on 2026-12-23, over Personal
+Hotspot too. No log backed it, and the code of that day couldn't have connected
+directly. **In the simulator:** `DirectLockdownTransportTests` for the
 interface selection and ordering (Wi-Fi first, then the hotspot bridge; loopback,
 cellular, tunnels and link-local dropped), the socket and who owns its descriptor
 (a listener on 127.0.0.1 standing in for lockdownd), and the rules above that are
@@ -1411,9 +1442,10 @@ Loopback after about 10 s and Pairing's Scan says it isn't on; it goes on by
 itself when Wi-Fi is joined; a lockdownd that resets the connection is given up on
 at once, and one that never answers after 10 s. **Not run on a device yet:**
 
-- Location, JIT, refreshes, Developer Mode, crash logs and Shortcuts, one by one.
-- iOS 26.4 to 26.x.
-- Personal Hotspot on other versions. [ldprobe#1](https://github.com/zhosix/ldprobe/issues/1)
+- Install, Location, JIT, refreshes, Developer Mode, crash logs and Shortcuts, one
+  by one.
+- Anything below iOS 27.
+- Personal Hotspot. [ldprobe#1](https://github.com/zhosix/ldprobe/issues/1)
   reports lockdownd on iOS 27.2 resetting every direct connection there, which
   would leave the loopback as the way in on mobile data.
 - A location set over this route when the iPhone leaves that Wi-Fi: the
@@ -2072,3 +2104,270 @@ reason is logged, and the existing path runs unchanged; `requireInternet(.signin
 if the device link was opened. Not yet run on an iPhone: `misagent_install` over the RSD tunnel,
 and an app launching after the old profile's expiry with only the new one installed, are the two
 things to confirm before the Beta badge comes off.
+
+## No pairing file for an unrecognised custom IPA (2026-12-22)
+
+`performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing
+the whole pairing file to `Documents/ALTPairingFile.mobiledevicepairing` of whatever was
+installed. `pairingIsOptional` only made a failed write harmless. An app that sets
+`UIFileSharingEnabled` could count on getting the file, and with it this iPhone's developer
+services, without the user being asked or told. `InstallSource.receivesPairingFile` now decides:
+the four builds offered here always, a custom IPA only when its signed bundle id is SideStore's
+or Madeira's (the two the step already recognised that way). Everything else returns before any
+hand-off, with a log line pointing to Tools › Pairing, which stays the deliberate route.
+
+Rejected for now: asking at install time whether the app should get the file, off by default. It
+needs a popup, new strings and a run on a device. Not changed: an IPA that carries one of the
+known bundle ids is still set up as that app, and the copy signing seals inside an AltStore
+bundle is a separate path. A SideStore fork under another bundle id loses the automatic write
+and is covered by Tools › Pairing when its name is "SideStore". Not yet run on an iPhone.
+
+## Links in an IPA that lead out of the app (2026-12-22)
+
+`extract_archive` checked where a link itself lands and then made it with whatever target the
+archive gave. Signing writes `Info.plist`, `embedded.mobileprovision` and `ALTCertificate.p12` by
+name into the app, following links, and the app is unpacked under SideInstaller's own container
+(`tmp/<uuid>_extracted/Payload/X.app`), so `embedded.mobileprovision -> ../../../../Library/…`
+had the profile written over a file of SideInstaller's. The upload read files through links too
+(`DeviceConnection.bundleEntries`), so a link under any name sent its target's content to the
+device as a file of the app.
+
+Decided: a link is made only when reading its target shows it can't lead out
+(`link_stays_inside`, isideload change 22): relative, every `..` before the first name, no more
+of them than the folder the link is really in is deep. Everything else is left out with a
+warning and the install goes on. `bundleEntries` leaves out a link that resolves outside the
+bundle as well, for anything that reaches the upload another way.
+
+Rejected: refusing the whole IPA. A link like that could never have worked once installed, so an
+IPA with a stray one should install as it did. Rejected: resolving the target at extraction time
+and keeping the link when it lands inside. A `..` after a name is followed from wherever that
+name leads, and later entries and signing still add to the app, so what is inside when the link
+is made can be outside afterwards. The cost is that an absolute target, or `a/../b`, is left out
+even when it would have stayed inside. Neither is usual in an iOS bundle.
+
+Not yet run on an iPhone. The Rust side has tests; the Swift branch has none, since
+`bundleEntries` is private and needs a bundle on disk.
+
+## Pair-verify without the fallback, and the Finished check (2026-12-22)
+
+Two things in the RPPairing dial that were looser than they read.
+
+`tunnel_create_rppairing_multihost` is documented as verify-only and the app calls it with no PIN
+callback (`DeviceConnection`, to reuse a pairing file), but a file the device refused fell
+through to `rpc.pair`, with PIN `000000`. Pair-verify doesn't prove who answered, so that pairing
+would have been with whatever was listening on the address dialled. Decided: the fallback runs
+only when a `pin_callback` is passed (idevice-ffi change 9). Without one the verification's own
+error comes back as `TunnelFailurePairVerify`, the kind the app already handles with its own
+re-pair or the pair-again advice. Rejected: removing the fallback for every caller, which would
+change `RemotePairingClient::connect`'s behaviour for callers that do ask to pair.
+
+What this leaves open: the device still isn't authenticated. `validate_pairing` doesn't check
+the device's signature and the pairing file holds no device key, so something that answers
+pair-verify without an error is accepted and knows the secret the TLS-PSK key comes from.
+Closing that means keeping the device's key at pairing and checking it at every verify, which
+changes the pairing file and needs a device.
+
+The TLS-PSK client compared the server's Finished `verify_data` and went on when it didn't match
+("continuing anyway"). The record MAC shows the peer holds the key; the `verify_data` is what
+shows both ends saw the same handshake, cipher suite included. Decided: a mismatch is an error
+(idevice change 13), reported by the dial as `TunnelFailureTlsHandshake`. A peer that follows
+TLS 1.2 can't mismatch, and the device log of 2026-08-24 ("Tunnel dial") has
+`Server Finished verified!`.
+
+Tested without a device: `rust-core/src/pair_verify_tests.rs` dials a stand-in pairing service
+that refuses the file, and `tls_psk.rs` plays back what OpenSSL 4.1.0's `s_server` sent for both
+suites, as recorded and with other `verify_data`. Not yet run on an iPhone. Two things only a
+device shows: whether anyone connects today only because the `000000` pairing succeeds after a
+refused file (they would now get the pair-again advice), and whether any iOS version sends a
+Finished that used to be ignored.
+
+## Shortcuts: the pairing file actions ask first (2026-12-22)
+
+Get Pairing File returned the file to whatever shortcut called it, with nothing on screen, and a
+shortcut can send what it gets anywhere. Import Pairing File replaced the file in use without a
+question, where a `sideinstaller://pairingFile` link asks. Decided: both get
+`authenticationPolicy = .requiresAuthentication`, Get Pairing File calls `requestConfirmation`
+every time, after the file is read and before it is returned, and Import Pairing File calls it
+when a pairing file is already in use. The question is asked outside `Shortcuts.run`, because a
+refusal throws and `run` would log and report it as a failure. Import Pairing File checks the
+terms itself first (`Shortcuts.requireAcceptedTerms`), so the question isn't asked and then
+turned down.
+
+Rejected: a setting to allow the export without asking. An automation that needs the file
+unattended is the case the question is for. Known gap: when the question is turned down, the log
+has the action's name and no outcome line.
+
+`requestConfirmation(result:)` and `authenticationPolicy` aren't used anywhere else in the app.
+Not yet run on an iPhone: what the question looks like in Shortcuts, Siri and an automation, and
+whether `.requiresAuthentication` behaves as the actions' descriptions say, are the things to
+confirm.
+
+## The release waits for the checks (2026-12-22)
+
+`main` has no branch protection and a merge doesn't wait for `checks.yml`, whose macOS jobs are
+often cancelled before a runner takes them. So `release-sideinstaller.yml` could build and
+publish a commit that no check had passed for. Decided: before building, the release job reads
+the commit's check runs and stops unless each of the three job names in `REQUIRED_CHECKS` has a
+run that passed for that very commit. Any attempt that passed counts, so a later re-run that was
+cancelled takes nothing away. A dry run skips the step, since it publishes nothing.
+
+Rejected: branch protection with required checks, which is the owner's setting to make and would
+also block merges while the macOS runners are short. Rejected: calling `checks.yml` from the
+release (`workflow_call`), which adds the macOS queue to every release even when the commit is
+already green.
+
+What to keep in mind: the jobs are found by name, so a job renamed, added or removed in
+`checks.yml` has to be changed in `REQUIRED_CHECKS` too (a comment in `checks.yml` says so), and
+a job of the same name in another workflow would count. A pull request's run doesn't count for a
+merge commit, which is another commit: the push run on `main` has to be green, or `checks` run
+by hand on it. The step can't be tried by a pull request, since the release only starts by hand.
+Its script was run on its own against commits of this repo (2026-12-22): it stops at `a723386`,
+whose Rust and simulator jobs were cancelled, at a commit with no check runs and at a sha that
+doesn't exist, and lets `527d4a6` through, where all three passed. Its first run inside the
+workflow is the next release.
+
+## The -29004 reports after 2.6.0 (2026-12-24)
+
+Sixteen reports of GrandSlam -29004 at sign-in came in after 2.6.0 (#229–#236, #238,
+#240–#244, #246, #247). Every one that names a version or whose log shows one is on 2.6.0 or
+older, which kept the identity Apple had refused and sent it through every server sharing it.
+#231 names the error in its own words and not in its short log. #233, on 2.0.1 and then on "the
+latest version", shows only the Windows server failing, the last one Auto tries, and is placed
+here by that and by its date. #247 is a second filing of #246. 2.7.0 makes a new identity when
+one is refused (`MAX_IDENTITIES` in isideload's `apple_account.rs`, the stop after two servers in
+`AnisetteServer.AppleRefusals`), so none of them needed new code for the cause.
+
+One thing changed. With a server picked in Settings (#235, #236) only that server's six
+identities are tried, and `anisetteSignInFailure` returned the -29004 message before the branch
+that adds the Auto sentence to a picked server's other failures. Decided: the -29004 message of
+a picked server ends with that same sentence, already in all nine tables, and not a new string.
+With Auto on it's unchanged.
+
+Rejected: taking win.ani.sidestore.io (502 in these logs) or lillq's server (404) off the list.
+Both were down, not wrong: a server that's down costs Auto one failed try and it goes on, the
+Windows one is tried last, and lillq's, since 2.7.0, after the Mac servers and is kept for when
+it comes back. Rejected: a message for HTTP 403 from Apple's developer services (#237). That
+text is siboot's, the report has no log, and nothing shows SideInstaller's own signing getting
+that answer, so the advice would be a guess. Rejected: an in-app way for 2.6.0 to get 2.7.0. No
+code in a newer build runs on the iPhone that needs it: the old version's banner reads
+`/releases/latest`, which leaves out a pre-release, and its "Sign it with your Apple ID" needs
+the sign-in that fails. What reaches those people is 2.7.0 becoming the regular release, which
+the banner then offers, and until then the README's "Sign-in stops at error -29004".
+
+That README section lists two ways that need no sign-in in the old version: an enterprise-signed
+build from the install page, once it carries 2.7.0, and the release IPA in LiveContainer. The
+install page's first way is siboot, which signs in to Apple by itself, so the section points at
+the certificates under Legacy and not at the page as a whole. It names no computer sideloader as
+a way through: iLoader signs in through isideload and the same servers, has the same reports
+since 22 December (its #1591, #1600, #1608) and no release after 2.4.5 of 13 December.
+
+Not run on an iPhone: the message of a picked server, and neither of the README's two ways.
+## The Mach-O editor bounds what it reads from the file (2026-12-24)
+
+Offsets read from the file are bounded where they are read. A 64-bit value goes through
+`Int(exactly:)`, and every range check compares against what is left of the data (`size <= count -
+start`) so no sum can overflow. Malformed input keeps the results callers already handle (nothing
+listed, `.noARM64`, the file unchanged) and adds no error type. Two choices: a dylib command under
+24 bytes is copied as it is by `changeDylibPaths`, since it has no timestamp and versions to carry
+over; a segment whose file offset or size does not fit an `Int` makes `firstDataOffset` return nil,
+so growing the load commands fails with `noRoom`. Skipping that segment and using the others was
+rejected: a huge size on a low offset could let the commands grow into data. Tried on macOS only,
+with headers built byte by byte (`ios-tests/MachOEditorTests.swift`); not yet run on an iPhone.
+
+## A re-sign handover that stopped halfway (2026-12-24)
+
+It is cleaned up from both sides. `Engine.handOver` removes the files it started to write when a
+write fails. `SelfResign.takeHandoff` removes handover files that have no info plist beside them
+only when they were written more than `SelfResign.handoffGrace` (five minutes) ago. Removing them
+at once was rejected: the info plist is written last, so a new copy opened while the old one is
+still writing would delete the certificate from under a handover that then completes, and the user
+would have to re-sign. Both copies are on the same iPhone, so the file dates and the clock agree; a
+date further in the future than the grace period (clock set back) or no date counts as left behind.
+Still open: the files of a completed handover stay in Documents until the new copy is first opened.
+Not yet run on an iPhone.
+
+## Links in the log lose their query (2026-12-24)
+
+Log redaction takes a link's whole query and fragment out instead of adding more parameter names to
+the key list. Signed links name their secret differently on every host (access_token,
+X-Amz-Signature, rlkey, sig, key), so a list is always one name behind; nothing in a query is
+needed to debug a download, while scheme, host, port and path are and stay. Userinfo before the
+host is dropped by the same rule, which has to run before the email rule: that one read `pass@host`
+as an address and kept part of the password. A quote or an angle bracket ends the host and the
+path, so links listed in quotes are each read alone, but a query runs to the next whitespace or
+`"`: an apostrophe is legal there and what follows it is still the secret. A second rule takes out
+a `?name=value` that follows other text, for a link written without its scheme or with a space or
+an apostrophe in its path; the cost is that a sentence like `work?yes=no` loses its tail. Both
+patterns are flat, with a bounded scheme and name length, for the same ICU reasons as the
+number-list rule. Rejected: extending `secretKeys`. A report's description and MetricKit JSON go
+through `LogRedactor.redact` as well, since they reach the same public issue as the log. Still
+logged whole: a secret that sits in a link's path, and a custom anisette server's address.
+
+## The version check matches the deployment target (2026-12-24)
+
+`Engine.minimumTunnelOSMajorVersion` was 18 from the commit that made 18 the floor (ea572f1) and
+was not lowered when the deployment target went to 17.4, so iOS 17.4 to 17.x installed the app and
+was then refused. The floor is now `Engine.minimumTunnelOS` (17.4), compared with its minor version
+in `Engine.runsTunnel(on:)`. The other way to make code and documents agree was to raise README,
+project.yml and the changelog back to iOS 18; that was rejected because every other record here
+(deployment target, compatibility table, the changelog line "installs on iOS 17.4 and later, down
+from iOS 18") says 17.4 is intended. With the floor equal to the deployment target the check passes
+on every iPhone the app launches on; it and the requirement card are kept for the day the two
+differ again. Not yet run on an iPhone with iOS 17.4 to 17.x.
+
+## Install links the app writes itself (2026-12-24)
+
+The Sources page goes through `DeepLink.installLink(for:)`, which escapes everything but letters
+and digits in the address. `URLComponents.queryItems` leaves `://` and `?` in a value, and
+`DeepLink.unencodedLink` takes a link with both for one whose sender didn't encode it and keeps its
+text as written, escapes included. The reader was left alone because hand-written links from other
+senders depend on it (DeepLinkTests). Handing Engine the parsed `.install(URL)` without a text
+round trip was not done because it would touch receiveLink's popup flow.
+
+## One row per Apple ID (2026-12-24)
+
+Teams and the saved Apple session are kept by email, not by account id, so two rows with one email
+share them. An edit into another saved account's email merges into that account rather than being
+refused: no new string in nine languages, and the user's intent (this email, this password, active)
+is met. Editing either row of a double left by an earlier version merges the two the same way.
+Removing an account forgets the session and team only when no other saved account has the same
+email, so doubles left by earlier versions can also be cleaned up by removing one.
+
+## The IPA's hash: in the source and on the run page (2026-12-24)
+
+The releases API gives every asset a `digest` (`sha256:<hex>`; v2.5.0 to v2.7.0 have it, and
+v2.6.0's equals `shasum -a 256` of the downloaded file). `scripts/update_altsource.py` copies it
+into the version entry as `sha256` when it is a whole SHA-256 and drops the key otherwise, so a
+hash never outlives its file. AltStore and SideStore both read that key and refuse a download whose
+hash differs (`verifyHash` in each one's `VerifyAppOperation.swift`, read on 2026-12-24), so an IPA
+replaced on a release stops installing from the source until the next source update (every 6 hours)
+lists the new hash. The release workflow compares GitHub's digest with the hash of the IPA it built
+and fails on a difference, after the release is published: the failure stops the signing and source
+jobs, and the release has to be deleted by hand. Not done: the hash is not in the release notes,
+because they become the source's description and the in-app notes; no second asset, because
+SideInstaller-Signed and siboot pick the release's files and couldn't be checked from here. Left
+for the owner: immutable releases (a repository setting) and a check of the download in
+UpdateChecker.
+
+## Imported certificates: the bundle ID under an explicit App ID (2026-12-24)
+
+An app signed with an imported certificate keeps its own bundle ID in every case but one. Under the
+team's wildcard (`TEAMID.*`) each bundle gets its own `application-identifier`. Under a narrower
+wildcard (`com.example.*`) an app outside it goes under it whole, as `com.example.<its bundle ID>`:
+the one case where the bundle ID changes. Under an explicit App ID the app is not renamed to the
+profile's bundle ID: it and its extensions are signed with the profile's `application-identifier`
+as it is, which is how Feather, ESign and KSign sign through zsign. Renaming would make every app
+signed with a store's single-App-ID certificate the same app to iOS, each install replacing the
+last; keeping the bundle ID lets any number install side by side (`bundle_id_for` in
+`rust-core/src/identity.rs`). The module doc and `sideinstaller.h` said the opposite until now; the
+code and its test (`one.bundle_id_for("org.other.app") == "org.other.app"`) were already this way.
+
+## The C header is checked against the Rust functions (2026-12-24)
+
+`rust-core/include/sideinstaller.h` stays hand-written. `scripts/check_ffi_header.py` compares it
+with every `extern "C" fn si_*` in `rust-core/src`: same functions, same parameter names in the
+same order. It runs in the Translations job of the checks workflow, so the release gate covers it.
+Generating the header with cbindgen, as idevice-ffi does, would also compare types, but it would
+replace the header's comments and layout and could only be verified in CI; the script runs anywhere
+with python3. Types are not compared, so the header has to use the Rust parameter names, and a
+function pointer has to go through a typedef (the script refuses one written in place).
