@@ -315,7 +315,8 @@ final class CertManager: ObservableObject {
     /// then opens a `sideinstaller://certificate` link, which `RootView` hands
     /// to `importCertificate`. Inside LiveContainer, where that link can't come
     /// back, the certificate LiveContainer holds is imported instead.
-    /// `retryInstall` runs the install again after.
+    /// `retryInstall` runs the install again after. A SideStore with none to
+    /// send sends nothing, which is said once the user is back.
     @MainActor
     func requestSideStoreCertificate(retryInstall: Bool) {
         guard !isBusy else { return }
@@ -325,10 +326,15 @@ final class CertManager: ObservableObject {
             importFromLiveContainer(retryInstall: retryInstall)
             return
         }
-        engine.requestSideStoreCertificate(retryInstall: retryInstall) { [weak self] in
+        engine.requestSideStoreCertificate(retryInstall: retryInstall, failed: { [weak self] in
             self?.lastError = ErrorHelp.explained(L("SideStore isn't installed on this iPhone, so there's no certificate to get from it."))
             self?.engine.log("⛔️ Certificates: \(self?.lastError ?? "")")
-        }
+        }, unanswered: { [weak self] in
+            // Not once the user has gone on to something else, like revoking.
+            guard let self, !self.isBusy else { return }
+            self.lastError = ErrorHelp.explained(L("SideStore didn't send its certificate. If you haven't signed in to SideStore yet, it has none: sign in there with this Apple ID, then try again."))
+            self.engine.log("⛔️ Certificates: \(self.lastError ?? "")")
+        })
     }
 
     /// Imports SideStore's certificate from where LiveContainer keeps it
@@ -700,7 +706,7 @@ final class CertManager: ObservableObject {
                 }
                 if Engine.isCredentialError(failure) {
                     engine.log("Apple ID credentials rejected: \(failure)")
-                    throw EngineError.message(Engine.credentialErrorMessage)
+                    throw EngineError.message(Engine.credentialErrorMessage(for: failure))
                 }
                 // Not logged in through an Android-ADI server (-80046).
                 if Engine.isAndroidADISkip(failure) {

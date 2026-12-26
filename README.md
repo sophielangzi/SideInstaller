@@ -7,7 +7,7 @@
 **Install SideStore and LiveContainer directly on your iPhone. No PC required.**
 
 [![Install](https://img.shields.io/badge/Install-SideInstaller-2ea44f?style=for-the-badge)](https://sideinstaller.net/)
-[![Version](https://img.shields.io/badge/version-2.7.0-2669ed?style=for-the-badge)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-2.7.2%20WIP-2669ed?style=for-the-badge)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-iOS-lightgrey?style=for-the-badge&logo=apple)](#requirements)
 [![License](https://img.shields.io/badge/license-Custom-orange?style=for-the-badge)](LICENSE.md)
 
@@ -120,18 +120,22 @@ How SideInstaller (2.7.0 or later) connects depends on the pairing file:
 
 "Auth error -29004", "possible environment mismatch", is Apple turning down the made-up Mac the
 sign-in comes from (the anisette identity) before it looks at your Apple account or password. Your
-account is fine. Since about 20 December 2026 Apple refuses roughly half of all new identities and
-never takes one it has refused.
+account is fine. Since about 20 December 2026 Apple refuses many new identities, roughly half at
+first and eleven in twelve on 25 December, and never takes one it has refused.
 
 SideInstaller 2.6.0 and older keep the refused identity, so trying again gives the same error.
 From 2.7.0 on, SideInstaller makes another and tries again by itself, and Apple asks for a
-verification code once more. Leave Settings › Anisette Server on Auto, which goes on to a second
+verification code once more. A first sign-in with 2.7.1 can take up to two and a half minutes, since it
+may have to make many identities. Leave Settings › Anisette Server on Auto, which goes on to a second
 server when one keeps being refused.
 
-A version that can't sign in can't sign its own update either. Get 2.7.0 or later another way:
+Error -20970, which 2.7.0 and older show as "Incorrect Apple ID or password", is fixed in 2.7.1. If 2.7.1
+still shows it, check the address for a typo.
+
+A version that can't sign in can't sign its own update either. Get 2.7.1 or later another way:
 
 - **With an enterprise certificate**, under [Legacy](#legacy-enterprise-certificates) on the
-  install page, once the version that page shows is 2.7.0 or later. Those builds are already
+  install page, once the version that page shows is 2.7.1 or later. Those builds are already
   signed, so nothing has to sign in. siboot, the page's other way, has a sign-in of its own.
 - **In LiveContainer**, if it's on the iPhone: open `SideInstaller.ipa` from the
   [releases page](https://github.com/FrizzleM/SideInstaller/releases) in it. It's a separate copy
@@ -190,7 +194,8 @@ SideInstaller opens three kinds of `sideinstaller://` link, and asks before acti
   page) asks SideStore for its own with
   `sidestore://certificate?callback_template=sideinstaller://certificate?data=$(BASE64_CERT)&password=$(PASSWORD)`
   (percent-encoded), so a free Apple ID's one certificate serves both apps. That reply is the one
-  link that doesn't ask again: SideStore has just asked whether to export it.
+  link that doesn't ask again: SideStore has just asked whether to export it. SideStore has a
+  certificate only once you're signed in to it; if you come back without one, SideInstaller says so.
 
 Discord and most chat apps only make `https://` links tappable, so to post an install link there use
 `https://sideinstaller.net/open.html?url=<percent-encoded https link to an .ipa>`. That page shows

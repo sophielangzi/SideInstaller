@@ -313,10 +313,10 @@ let spanishStrings: [String: String] = [
     "Checking the certificate": "Comprobando el certificado",
     "SideStore opens and sends back its certificate. SideInstaller then signs with it too, so on a free Apple ID neither app has to revoke the other's.":
         "SideStore se abre y devuelve su certificado. Luego SideInstaller también firma con él, así que con un Apple ID gratuito ninguna de las dos apps tiene que revocar el de la otra.",
-    "Apple won't issue a second signing certificate for this Apple ID. If SideStore made the one it has, SideInstaller can sign with that one too, and nothing is revoked. Revoking it lets the install continue as well — but it can't be undone.":
-        "Apple no emitirá un segundo certificado de firma para este Apple ID. Si el que tiene lo creó SideStore, SideInstaller también puede firmar con él y no se revoca nada. Revocarlo también permite continuar la instalación, pero no se puede deshacer.",
-    "If SideStore made it, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
-        "Si lo creó SideStore, toca “Usar el certificado de SideStore” arriba: SideInstaller también firmará con ese y no se revoca nada.",
+    "Apple won't issue a second signing certificate for this Apple ID. If you're signed in to SideStore with it, SideInstaller can sign with SideStore's certificate too, and nothing is revoked. Otherwise, revoke the one it has: the install then continues, but it can't be undone.":
+        "Apple no emitirá un segundo certificado de firma para este Apple ID. Si has iniciado sesión en SideStore con este Apple ID, SideInstaller también puede firmar con el certificado de SideStore y no se revoca nada. Si no, revoca el que ya tiene: la instalación continúa, pero no se puede deshacer.",
+    "If you're signed in to SideStore with this Apple ID, tap “Use SideStore's certificate” above: SideInstaller signs with that one too, and nothing is revoked.":
+        "Si has iniciado sesión en SideStore con este Apple ID, toca “Usar el certificado de SideStore” arriba: SideInstaller también firmará con ese y no se revoca nada.",
     "SideInstaller signs with “%@” from now on. Nothing was revoked, so the apps already signed with it keep working.":
         "A partir de ahora SideInstaller firma con “%@”. No se ha revocado nada, así que las apps ya firmadas con él siguen funcionando.",
     "SideInstaller already signs with “%@”.": "SideInstaller ya firma con “%@”.",
@@ -329,6 +329,8 @@ let spanishStrings: [String: String] = [
     "Couldn't use that certificate: %@": "No se ha podido usar ese certificado: %@",
     "SideStore isn't installed on this iPhone, so there's no certificate to get from it.":
         "SideStore no está instalado en este iPhone, así que no hay ningún certificado que obtener de él.",
+    "SideStore didn't send its certificate. If you haven't signed in to SideStore yet, it has none: sign in there with this Apple ID, then try again.":
+        "SideStore no ha enviado su certificado. Si aún no has iniciado sesión en SideStore, no tiene ninguno: inicia sesión allí con este Apple ID y vuelve a intentarlo.",
     "Inside LiveContainer, SideStore can't send its certificate back to SideInstaller, and LiveContainer doesn't hold one yet. In LiveContainer's Settings, tap “Import Certificate From SideStore” (sign in to SideStore first if it has no certificate), then try again here.":
         "Dentro de LiveContainer, SideStore no puede devolver su certificado a SideInstaller, y LiveContainer aún no tiene ninguno. En los Settings de LiveContainer, toca “Import Certificate From SideStore” (inicia sesión antes en SideStore si no tiene certificado) y vuelve a intentarlo aquí.",
     "The certificate LiveContainer holds for SideStore isn't one of this Apple ID's: it has been revoked, or it belongs to another Apple ID. Nothing was changed. If SideStore has made a new one since, tap “Refresh Certificate from SideStore” in LiveContainer's Settings, then try again here.":
@@ -494,10 +496,15 @@ let spanishStrings: [String: String] = [
     "Refreshed %d of %d apps.": "Renovadas %d de %d apps.",
     "Refresh all apps?": "¿Renovar todas las apps?",
     "Refresh all": "Renovar todas",
+    "My apps|Refresh": "Renovar",
     "%@ will be signed again with your Apple ID and installed over the copy on this device. It keeps its data, and its seven days start over.":
         "%@ se firmará de nuevo con tu Apple ID y se instalará sobre la copia de este dispositivo. Conserva sus datos y sus siete días empiezan de cero.",
     "%d apps will be signed again with your Apple ID and installed over the copies on this device. They keep their data, and their seven days start over.":
         "%d apps se firmarán de nuevo con tu Apple ID y se instalarán sobre las copias de este dispositivo. Conservan sus datos y sus siete días empiezan de cero.",
+    "%@ will get a new provisioning profile from Apple, so its seven days start over. If that isn't enough, it's signed and installed again. It keeps its data.":
+        "%@ recibirá un nuevo perfil de aprovisionamiento de Apple y sus siete días empezarán de cero. Si no basta, se firmará y se instalará de nuevo. Conserva sus datos.",
+    "%d apps will get new provisioning profiles from Apple, so their seven days start over. Where that isn't enough, the app is signed and installed again. They keep their data.":
+        "%d apps recibirán nuevos perfiles de aprovisionamiento de Apple y sus siete días empezarán de cero. Si a alguna no le basta, se firmará y se instalará de nuevo. Conservan sus datos.",
     "%@ will be signed again with your certificate and installed over the copy on this device. It keeps its data.":
         "%@ se firmará de nuevo con tu certificado y se instalará sobre la copia de este dispositivo. Conserva sus datos.",
     "%d apps will be signed again with your certificate and installed over the copies on this device. They keep their data.":
@@ -818,6 +825,8 @@ let spanishStrings: [String: String] = [
         "SideInstaller no puede conectar con Apple: este iPhone no tiene conexión a internet. Conéctate a una red Wi-Fi o activa los datos móviles y vuelve a intentarlo.",
     "Apple is temporarily limiting sign-ins for this Apple ID or network (HTTP 429). Trying other servers won't help, and every attempt can extend the wait, so leave it a while before signing in again.":
         "Apple está limitando temporalmente los inicios de sesión de este Apple ID o de esta red (HTTP 429). Probar otros servidores no servirá de nada y cada intento puede alargar la espera, así que deja pasar un rato antes de volver a iniciar sesión.",
+    "Apple turned this sign-in down before checking the password (error -20970). Check that the Apple ID's email address has no typo. If it's right, the cause is most likely on Apple's side: a new password or more attempts won't help, and too many attempts can lock the account. Try again later.":
+        "Apple rechazó este inicio de sesión antes de comprobar la contraseña (error -20970). Comprueba que el correo del Apple ID no tenga ninguna errata. Si es correcto, lo más probable es que la causa esté en Apple: cambiar la contraseña o hacer más intentos no servirá, y demasiados intentos pueden bloquear la cuenta. Vuelve a intentarlo más tarde.",
     "If you're sure the password is right, Apple may be limiting sign-in attempts: wait a while before trying again.":
         "Si estás seguro de que la contraseña es correcta, puede que Apple esté limitando los intentos de inicio de sesión: espera un rato antes de volver a intentarlo.",
     "Apple has locked this Apple Account for security reasons (error -20209), so every sign-in fails until it's unlocked. Reset its password at iforgot.apple.com, then sign in again with the new password.":

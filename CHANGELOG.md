@@ -2,6 +2,64 @@
 
 All notable changes to SideInstaller are documented here.
 
+## 2.7.2 (work in progress)
+
+Not released yet.
+
+### Changed
+- **A refresh renews an app with a new provisioning profile, without signing it again**, the way
+  siboot, SideStore and AltStore do, so it takes seconds and almost no free space. That was
+  **Refresh with profiles only** under Settings › Advanced, off by default until now; it's on unless
+  you had turned it off yourself. SideStore, AltStore, StikStore, LiveContainer and Madeira are
+  refreshed this way too. An app is still signed and installed again when the IPA is newer than
+  what's installed, when Customize changes it, when its extensions have profiles of their own, when
+  an entitlement was turned on since, or when the new profile can't replace the old one.
+- **An app that updated itself isn't taken back to the older IPA** by such a refresh.
+- **"Refresh all apps?" says what will happen**, by whether profiles are enough.
+
+### Fixed
+- **An install is no longer cancelled while it waits for the 2FA code.** On iOS 26 and later, iOS
+  can end the install's background task while SideInstaller waits for you, and SideInstaller took
+  that for a tap on the stop button if a system alert covered it or you had left to read the code.
+  The install now waits, and goes on once you're back. The same goes for anything else it needs
+  from you, such as the App IDs prompt or Loopback.
+- **A problem report no longer names a pairing file that couldn't be imported.** After a failed
+  import, the report's Error line quoted the message on screen, file name included, and so did the
+  log line of a failed Import Pairing File shortcut. People name these files after themselves, and
+  a report can end up in a public issue. Both now say "‹file name›"; the message on screen still
+  has the name.
+- **The “A certificate already exists” popup is no longer a dead end when SideStore has no
+  certificate.** It recommended **Use SideStore's certificate** even with a SideStore nobody had
+  signed in to, which has none to send, and said nothing when you came back without one. It now
+  says who that button is for, and when nothing comes back it says why and stops recommending it.
+  The Certificates page's button says so too.
+- **What that popup's buttons run into can be seen.** A certificate that isn't your Apple ID's, or
+  a failed revoke, came up under the popup's long card, past the bottom of the screen. It comes up
+  above it now.
+- **My apps' Refresh button says it refreshes the app**, as **Refresh all** does. In Italian,
+  Spanish, French, Portuguese, Vietnamese, Chinese and Korean it had the word for reloading a list.
+- **Share Loopback.conf fits on one line.** Where it doesn't fit beside **App Store**, as in
+  Italian, the two buttons go one under the other.
+- **Unused profiles leaves out an extension's profile that's in use.** An app from another tool can
+  have one for each extension, and those were listed as if no installed app needed them.
+
+## 2.7.1
+
+### Fixed
+- **Sign-in gets past error -20970 for Apple IDs that are right** (#260). Since 25 December
+  Apple gives that answer, "Your account information was entered incorrectly", to a sign-in that
+  doesn't say which app it comes from, without looking at the account. SideInstaller now says it's
+  SideInstaller. The same change in siboot has signed in with a real Apple ID.
+- **Sign-in makes up to 20 anisette identities on each of two servers**, up from six. Apple now
+  turns down eleven in twelve new ones with -29004, so a first sign-in takes about 40 seconds on
+  average and up to two and a half minutes. The one Apple takes is kept for the next sign-ins.
+  Cancel waits for the server in use to be done.
+- **Error -20970 at sign-in no longer says the password is wrong.** Since 25 December Apple has
+  answered the first sign-in request with it for Apple IDs that are right too, before the password
+  is sent, and AltServer users report the same. The message now says that the password wasn't
+  checked, asks to look for a typo in the address, and warns that a new password or more attempts
+  won't help and can lock the account.
+
 ## 2.7.0
 
 Many of these come from [wozofa-ship-it](https://github.com/wozofa-ship-it)'s fork (#174).

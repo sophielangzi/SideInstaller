@@ -713,8 +713,22 @@ would start after the user stopped waiting. On iOS 27 the submission goes throug
 the async `submitTaskRequest(_:)` (the sync one is deprecated there, and the
 header says not to call the new one on the main thread). If iOS ends the task
 while the app is in the background, that's the stop button or iOS reclaiming the
-time, which can't be told apart, and the run is cancelled; in front, the run just
-carries on.
+time, which can't be told apart, and the run is cancelled, unless it's waiting for
+the user; in front, the run just carries on.
+
+*What counts as in the background (2026-12-25).* On an iPhone 16 Pro (iOS 27.3) a
+run was cancelled 12 s after it asked for the 2FA code, with nobody touching the
+stop button. The rule was "anything but `.active`", and `.inactive` is also an app
+with a system alert over it, such as Apple's own sign-in one. The log has the app
+resigning active 2 s after the prompt (SideInstaller's own activity went up for the
+need), not whether it went on to the background, so both are covered
+(`afterExpiry`): only `.background` counts, and there a run that waits for the
+user (`currentNeed()`) isn't cancelled either. It makes no progress, and the header says iOS may expire a
+task that appears stalled. Without the task it has the half minute any app gets,
+then it's paused until SideInstaller is open again, as below iOS 26. The price: the
+stop button doesn't cancel a run that is waiting, or one whose app is only covered,
+by Notification Center for instance. Cancel in the app does. The log line now tells
+the cases apart. Not yet seen on a device.
 
 **Below 26, or when iOS turns the task down: a Live Activity.**
 `InstallActivityAttributes` (shared with the extension like the pairing one) and
@@ -2105,6 +2119,37 @@ if the device link was opened. Not yet run on an iPhone: `misagent_install` over
 and an app launching after the old profile's expiry with only the new one installed, are the two
 things to confirm before the Beta badge comes off.
 
+**On by default, and for the app stores too (2026-12-26).** siboot refreshes this way always, on
+the same iPhones, and was much faster for it.
+
+- `si_fetch_profile` no longer changes an App ID the team still has: it lists the App IDs and
+  downloads the profile, as siboot does. It used to set the app group and Increased Memory Limit
+  each time, which is wrong for SideStore, LiveContainer + SideStore (whose group is SideStore's)
+  and Madeira (no group). An expired App ID is registered again with the group and memory limit the
+  *current* profile grants, so one rule covers every app.
+- That is what `alwaysReinstalled` guarded, so it is gone. What a full refresh renews inside an app
+  store is its certificate, which `replacementProblem` already requires to be unchanged, and
+  AltStore's sealed pairing file, which Tools › Pairing replaces. SideStore's own refresh, for
+  itself included, installs profiles only. LiveContainer decides whether to sign a guest again by
+  asking iOS about its signature, not by the profile in its bundle. SideStore reads its own expiry
+  from that embedded profile, so it can show fewer days than it has until it refreshes itself.
+- New refusals: a profile that grants *more* than the current one (an entitlement turned on under
+  Tools › Entitlements needs the app signed with it, and a refresh used to bring that), and
+  extensions with App IDs of their own (`SideloadedAppStatus.extensionProfiles`), whose profiles
+  this wouldn't renew. SideInstaller signs extensions with the app's profile, so that is about apps
+  another tool signed, or a SideStore that has refreshed itself.
+- An IPA older than what's installed no longer forces the full refresh, which took an app that had
+  updated itself back.
+- A paid team's download can return the profile it already has; that doesn't last longer, so the
+  app is signed again as before.
+
+Run on an iPhone 16 on iOS 27.3.1 (2026-12-26, this change on top of main at 72e7bcd, over
+LocalDevVPN): SideStore Nightly was refreshed in 1.9 s once signed in. `misagent_install` over the
+RSD tunnel worked, `devicectl` lists the new profile beside the old ones with the same
+entitlements, the app's bundle folder is the same as before, and SideStore opens. Still owed: an
+app opening once its old profile has run out, an App ID registered again, and a refresh that falls
+back to signing.
+
 ## No pairing file for an unrecognised custom IPA (2026-12-22)
 
 `performWritePairing` used to end, for a custom IPA that is none of the known builds, by writing
@@ -2371,3 +2416,25 @@ Generating the header with cbindgen, as idevice-ffi does, would also compare typ
 replace the header's comments and layout and could only be verified in CI; the script runs anywhere
 with python3. Types are not compared, so the header has to use the Rust parameter names, and a
 function pointer has to go through a typedef (the script refuses one written in place).
+
+## Sign-in names the app, and offers twenty identities (2026-12-25)
+
+Since 25 December Apple answers GrandSlam's `init` with -20970 for Apple IDs that are right (#255 to
+#258, now #260). It does so when the request doesn't name the app it comes from, and then doesn't
+look at the account at all. The measurements are in `rust-core/vendor/isideload/README.md`, change 2.
+Decided: `init` and `complete` name SideInstaller (`app_headers` in isideload's `apple_account.rs`).
+With the name Apple answers about the anisette identity again, and it took only 27 of 326 new ones
+that day, so `MAX_IDENTITIES` went from 6 to 20.
+
+Rejected: the name of an app of Apple's. Any name works, so it's our own. Rejected: the name in every
+request of the sign-in. The token request and the 2FA pages answer a made-up account the same without
+it, and one of the token request's errors is "Invalid Requester (person or application)".
+
+What to keep in mind: an identity takes 3 to 4 seconds, so a sign-in takes about 40 seconds on
+average and two and a half minutes at most. With Auto about one in 30 still ends with -29004, with a
+picked server about one in six. Cancel takes effect between servers only (`si_apple_signin` can't be
+stopped), so it can take over a minute; stopping between identities needs a cancel like pairing's
+`PairCancel`. An address with a typo still gets -20970, so its message stays.
+
+The same change in siboot signed in with a real account on a Mac (2026-12-25, its owner's report).
+SideInstaller's own sign-in was tried with made-up accounts only, and not yet on an iPhone.
