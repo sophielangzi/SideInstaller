@@ -19,6 +19,21 @@ struct MyAppsTests {
                    ipa: URL(fileURLWithPath: "/tmp/\(bundleID).ipa"), teamID: team)
     }
 
+    @Test("A refresh does SideInstaller's own copy last, and keeps the others in order")
+    func ownCopyGoesLast() {
+        let own = "net.example.SideInstaller.TEAM123456"
+        let jobs = [job("a", team: nil), job(own, team: nil), job("b", team: nil), job("c", team: nil)]
+        #expect(SideloadedAppsManager.ownCopyLast(jobs, own: own).map(\.bundleID) == ["a", "b", "c", own])
+    }
+
+    @Test("A refresh without SideInstaller's own copy keeps its order")
+    func orderKeptWithoutOwnCopy() {
+        let jobs = [job("a", team: nil), job("b", team: nil)]
+        #expect(SideloadedAppsManager.ownCopyLast(jobs, own: "net.example.SideInstaller") == jobs)
+        #expect(SideloadedAppsManager.ownCopyLast(jobs, own: nil) == jobs)
+        #expect(SideloadedAppsManager.ownCopyLast([], own: "a").isEmpty)
+    }
+
     /// A scratch suite, emptied first, so the test leaves the app's own alone.
     private func defaults() throws -> UserDefaults {
         let name = "MyAppsTests"
@@ -65,33 +80,8 @@ struct MyAppsTests {
         defaults.removePersistentDomain(forName: "MyAppsTests")
     }
 
-    /// An IPA as far as IPALibrary reads one: a zip holding only
-    /// `Payload/App.app/Info.plist`, stored.
     private func ipa(_ bundleID: String, named fileName: String, in dir: URL) throws -> URL {
-        let plist = try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": bundleID],
-                                                       format: .xml, options: 0)
-        let name = Data("Payload/App.app/Info.plist".utf8)
-        var archive = Data()
-        func put16(_ value: Int) { withUnsafeBytes(of: UInt16(value).littleEndian) { archive.append(contentsOf: $0) } }
-        func put32(_ value: Int) { withUnsafeBytes(of: UInt32(value).littleEndian) { archive.append(contentsOf: $0) } }
-        // Local header: version, flags, method (stored), time, date, CRC, sizes, name length, extra length.
-        put32(0x0403_4B50); put16(20); put16(0); put16(0); put16(0); put16(0)
-        put32(0); put32(plist.count); put32(plist.count); put16(name.count); put16(0)
-        archive.append(name); archive.append(plist)
-        // Central directory: as above, after "made by"; then comment, disk,
-        // attributes and the local header's offset.
-        let central = archive.count
-        put32(0x0201_4B50); put16(20); put16(20); put16(0); put16(0); put16(0); put16(0)
-        put32(0); put32(plist.count); put32(plist.count); put16(name.count); put16(0)
-        put16(0); put16(0); put16(0); put32(0); put32(0)
-        archive.append(name)
-        // End of central directory.
-        let centralLength = archive.count - central
-        put32(0x0605_4B50); put16(0); put16(0); put16(1); put16(1)
-        put32(centralLength); put32(central); put16(0)
-        let url = dir.appendingPathComponent(fileName)
-        try archive.write(to: url)
-        return url
+        try TestIPA.make(["CFBundleIdentifier": bundleID], named: fileName, in: dir)
     }
 
     @Test("Every custom app keeps its IPA; a new one of the same app replaces it (#192)")

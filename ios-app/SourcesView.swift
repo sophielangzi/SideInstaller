@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 
 // MARK: - Source format
@@ -47,9 +48,14 @@ struct SourceApp: Decodable, Equatable {
     let subtitle: String?
     let localizedDescription: String?
     let iconURL: URL?
-    /// Newest first. Built from the app's top-level `version` and
-    /// `downloadURL` for a source that has no `versions` list.
+    /// Newest first. Built from the `stable` one of its `releaseChannels`, or
+    /// from the app's top-level `version` and `downloadURL`, for a source that
+    /// has no `versions` list.
     let versions: [SourceVersion]
+    /// Its other release channels, such as nightly builds.
+    let betaTracks: [SourceTrack]
+    /// Pictures of the app, a few at most.
+    let screenshots: [URL]
 
     /// The newest version this iPhone's iOS takes; the newest of all when it
     /// takes none of them.
@@ -58,10 +64,18 @@ struct SourceApp: Decodable, Equatable {
     /// The versions but `latest`, newest first.
     var otherVersions: [SourceVersion] { versions.filter { $0.id != latest?.id } }
 
+    /// Every release the page doesn't offer at its top, with the beta track
+    /// it's from: the versions first, then each track's.
+    var history: [(version: SourceVersion, track: String?)] {
+        otherVersions.map { ($0, nil) }
+            + betaTracks.flatMap { track in track.otherVersions.map { ($0, track.name) } }
+    }
+
     private enum CodingKeys: String, CodingKey {
         case bundleIdentifier, name, developerName, subtitle, localizedDescription,
-             iconURL, versions, version, versionDate, versionDescription, downloadURL, size,
-             minOSVersion, maxOSVersion, patreon
+             iconURL, versions, version, buildVersion, marketingVersion, versionDate,
+             versionDescription, downloadURL, size, minOSVersion, maxOSVersion, patreon,
+             releaseChannels, screenshots, screenshotURLs
     }
 
     init(from decoder: Decoder) throws {
@@ -80,12 +94,25 @@ struct SourceApp: Decodable, Equatable {
         localizedDescription = try? c.decode(String.self, forKey: .localizedDescription)
         iconURL = Self.url(try? c.decode(String.self, forKey: .iconURL))
 
+        var tracks: [SourceTrack] = []
+        for track in ((try? c.decode([LenientTrack].self, forKey: .releaseChannels)) ?? []).compactMap(\.value)
+        where !tracks.contains(where: { $0.name == track.name }) {
+            tracks.append(track)
+        }
+        betaTracks = tracks.filter { !$0.isStable }
+        screenshots = Self.screenshots(in: c)
+
         var versions = ((try? c.decode([Lenient].self, forKey: .versions)) ?? []).compactMap(\.value)
+        if versions.isEmpty {
+            versions = tracks.first(where: \.isStable)?.versions ?? []
+        }
         if versions.isEmpty,
            let version = try? c.decode(String.self, forKey: .version),
            let link = Self.url(try? c.decode(String.self, forKey: .downloadURL)) {
             versions = [SourceVersion(
                 version: version,
+                buildVersion: try? c.decode(String.self, forKey: .buildVersion),
+                marketingVersion: try? c.decode(String.self, forKey: .marketingVersion),
                 date: SourceVersion.date(try? c.decode(String.self, forKey: .versionDate)),
                 notes: try? c.decode(String.self, forKey: .versionDescription),
                 downloadURL: link,
@@ -93,7 +120,7 @@ struct SourceApp: Decodable, Equatable {
                 minimumOS: try? c.decode(String.self, forKey: .minOSVersion),
                 maximumOS: try? c.decode(String.self, forKey: .maxOSVersion))]
         }
-        guard !versions.isEmpty else {
+        guard !versions.isEmpty || !betaTracks.isEmpty else {
             throw DecodingError.dataCorruptedError(forKey: .versions, in: c,
                                                    debugDescription: "no version to install")
         }
@@ -108,6 +135,68 @@ struct SourceApp: Decodable, Equatable {
         return url
     }
 
+    /// The screenshots as sources give them: links, or objects with an
+    /// `imageURL`, for every device or under `iphone` and `ipad`; or the older
+    /// `screenshotURLs`.
+    private static func screenshots(in c: KeyedDecodingContainer<CodingKeys>) -> [URL] {
+        var links = (try? c.decode([Screenshot].self, forKey: .screenshots)) ?? []
+        if links.isEmpty, let devices = try? c.decode([String: [Screenshot]].self, forKey: .screenshots) {
+            links = (devices["iphone"] ?? []) + (devices["ipad"] ?? [])
+        }
+        if links.isEmpty { links = (try? c.decode([Screenshot].self, forKey: .screenshotURLs)) ?? [] }
+        return Array(links.compactMap(\.url).prefix(6))
+    }
+
+    private struct Screenshot: Decodable {
+        let url: URL?
+        private enum CodingKeys: String, CodingKey { case imageURL }
+        init(from decoder: Decoder) throws {
+            let text = (try? decoder.singleValueContainer().decode(String.self))
+                ?? (try? decoder.container(keyedBy: CodingKeys.self).decode(String.self, forKey: .imageURL))
+            url = SourceApp.url(text)
+        }
+    }
+
+    private struct Lenient: Decodable {
+        let value: SourceVersion?
+        init(from decoder: Decoder) throws { value = try? SourceVersion(from: decoder) }
+    }
+
+    private struct LenientTrack: Decodable {
+        let value: SourceTrack?
+        init(from decoder: Decoder) throws { value = try? SourceTrack(from: decoder) }
+    }
+}
+
+/// One of an app's release channels, in SideStore's format: nightly builds,
+/// say, next to the versions everyone gets.
+struct SourceTrack: Decodable, Equatable, Identifiable {
+    /// As the source calls it, in lowercase, e.g. "nightly".
+    let name: String
+    /// Newest first, never empty.
+    let versions: [SourceVersion]
+
+    var id: String { name }
+    var isStable: Bool { name == "stable" }
+
+    /// The newest build this iPhone's iOS takes; the newest of all when it
+    /// takes none of them.
+    var latest: SourceVersion { versions.first(where: \.runsHere) ?? versions[0] }
+    var otherVersions: [SourceVersion] { versions.filter { $0.id != latest.id } }
+
+    private enum CodingKeys: String, CodingKey { case track, releases }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .track)
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        versions = try c.decode([Lenient].self, forKey: .releases).compactMap(\.value)
+        guard !name.isEmpty, !versions.isEmpty else {
+            throw DecodingError.dataCorruptedError(forKey: .releases, in: c,
+                                                   debugDescription: "no release to install")
+        }
+    }
+
     private struct Lenient: Decodable {
         let value: SourceVersion?
         init(from decoder: Decoder) throws { value = try? SourceVersion(from: decoder) }
@@ -116,7 +205,13 @@ struct SourceApp: Decodable, Equatable {
 
 /// One version of a source's app, with its release notes.
 struct SourceVersion: Decodable, Equatable, Identifiable {
+    /// The app's `CFBundleShortVersionString`.
     let version: String
+    /// The app's `CFBundleVersion`, where the source gives it.
+    let buildVersion: String?
+    /// The version as the developer names it, which needn't match the app's
+    /// own two.
+    let marketingVersion: String?
     let date: Date?
     let notes: String?
     let downloadURL: URL
@@ -144,9 +239,11 @@ struct SourceVersion: Decodable, Equatable, Identifiable {
         }
     }
 
-    init(version: String, date: Date?, notes: String?, downloadURL: URL, size: Int64?,
-         minimumOS: String?, maximumOS: String?) {
+    init(version: String, buildVersion: String?, marketingVersion: String?, date: Date?,
+         notes: String?, downloadURL: URL, size: Int64?, minimumOS: String?, maximumOS: String?) {
         self.version = version
+        self.buildVersion = buildVersion
+        self.marketingVersion = marketingVersion
         self.date = date
         self.notes = notes
         self.downloadURL = downloadURL
@@ -156,12 +253,15 @@ struct SourceVersion: Decodable, Equatable, Identifiable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, date, localizedDescription, downloadURL, size, minOSVersion, maxOSVersion
+        case version, buildVersion, marketingVersion, date, localizedDescription, downloadURL,
+             size, minOSVersion, maxOSVersion
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         version = try c.decode(String.self, forKey: .version)
+        buildVersion = try? c.decode(String.self, forKey: .buildVersion)
+        marketingVersion = try? c.decode(String.self, forKey: .marketingVersion)
         guard let link = SourceApp.url(try c.decode(String.self, forKey: .downloadURL)) else {
             throw DecodingError.dataCorruptedError(forKey: .downloadURL, in: c,
                                                    debugDescription: "not an https link")
@@ -197,6 +297,11 @@ struct SourceListing: Identifiable, Equatable {
     let sourceName: String
     /// The version on this iPhone, when the device has been read.
     let installedVersion: String?
+    /// The build number of that copy.
+    var installedBuild: String? = nil
+    /// The source release that copy was installed from, when SideInstaller
+    /// installed it from the Sources page.
+    var installedRelease: SourceRelease? = nil
 
     /// With the newest download too: a source may list several builds of one
     /// app under the same bundle id.
@@ -207,9 +312,42 @@ struct SourceListing: Identifiable, Equatable {
 
     /// True when the source has a newer version than the installed one, and
     /// this iPhone's iOS takes it.
-    var hasUpdate: Bool {
-        guard let installedVersion, let latest = app.latest, latest.runsHere else { return false }
-        return UpdateChecker.isNewer(latest.version, than: installedVersion)
+    var hasUpdate: Bool { update != nil }
+
+    /// The update the source has, as the installed version and the new one are
+    /// shown; nil when there is none. With the version unchanged, a newer build
+    /// number is an update, and so is a newer marketing version than the one
+    /// recorded at install. That one isn't in the app itself, so a copy with no
+    /// record gets no update from it.
+    var update: (from: String, to: String)? {
+        guard let installedVersion, let latest = app.latest, latest.runsHere else { return nil }
+        if UpdateChecker.isNewer(latest.version, than: installedVersion) {
+            return (from: installedVersion, to: latest.version)
+        }
+        // The release already installed is no update, even where its IPA's build
+        // number isn't the one the source gives: it would be offered forever.
+        guard latest.version == installedVersion,
+              installedRelease != SourceRelease(latest, source: sourceURL) else { return nil }
+        if let build = latest.buildVersion, let installedBuild, build != installedBuild {
+            guard Self.isNewerNumber(build, than: installedBuild) else { return nil }
+            return (from: "\(installedVersion) (\(installedBuild))", to: "\(latest.version) (\(build))")
+        }
+        guard let installedRelease, installedRelease.source == sourceURL,
+              installedRelease.version == latest.version,
+              let old = installedRelease.marketingVersion, let new = latest.marketingVersion,
+              Self.isNewerNumber(new, than: old) else { return nil }
+        return (from: old, to: new)
+    }
+
+    /// `UpdateChecker.isNewer` for text a source may fill with anything: only
+    /// dotted numbers are compared, as "1.3 (4)" or a name has no order.
+    private static func isNewerNumber(_ lhs: String, than rhs: String) -> Bool {
+        func isNumber(_ text: String) -> Bool {
+            let core = text.split(separator: "-", maxSplits: 1).first ?? ""
+            return core.split(separator: ".", omittingEmptySubsequences: false)
+                .allSatisfy { Int($0) != nil }
+        }
+        return isNumber(lhs) && isNumber(rhs) && UpdateChecker.isNewer(lhs, than: rhs)
     }
 
     /// True when this iPhone has a newer version than `version`, so installing
@@ -219,6 +357,93 @@ struct SourceListing: Identifiable, Equatable {
     func isDowngrade(to version: SourceVersion) -> Bool {
         guard let installedVersion else { return false }
         return UpdateChecker.isNewer(installedVersion, than: version.version)
+    }
+}
+
+// MARK: - What was installed from a source
+
+/// A source's release as it was when SideInstaller installed it. The installed
+/// app doesn't carry its marketing version, so this is what a later release is
+/// compared with.
+struct SourceRelease: Codable, Equatable {
+    let source: URL
+    let version: String
+    let buildVersion: String?
+    let marketingVersion: String?
+
+    init(_ version: SourceVersion, source: URL) {
+        self.source = source
+        self.version = version.version
+        self.buildVersion = version.buildVersion
+        self.marketingVersion = version.marketingVersion
+    }
+}
+
+/// Which source release each IPA downloaded from the Sources page is, and
+/// which one each installed app was installed from.
+enum SourceReleaseLedger {
+    private struct Download: Codable {
+        /// Tells the file from another one put in its place later.
+        let fingerprint: String
+        let release: SourceRelease
+    }
+
+    /// `DownloadLedger.key` of the IPA → its release.
+    private static let downloadsKey = "sources.downloadedReleases"
+    /// Bundle ID on the device → the release installed.
+    private static let installedKey = "sources.installedReleases"
+
+    private static func read<T: Decodable>(_ key: String, _ defaults: UserDefaults) -> [String: T] {
+        guard let data = defaults.data(forKey: key) else { return [:] }
+        return (try? JSONDecoder().decode([String: T].self, from: data)) ?? [:]
+    }
+
+    private static func write<T: Encodable>(_ table: [String: T], _ key: String, _ defaults: UserDefaults) {
+        guard let data = try? JSONEncoder().encode(table) else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    /// Notes that the IPA at `ipa` is `release`, and forgets the imports that
+    /// are gone.
+    static func recordDownload(_ ipa: URL, of release: SourceRelease, defaults: UserDefaults = .standard) {
+        guard let fingerprint = DownloadLedger.fingerprint(ipa) else { return }
+        let imports = Set(IPALibrary.customImports().map { DownloadLedger.key($0.url) })
+        let recorded: [String: Download] = read(downloadsKey, defaults)
+        var downloads = recorded.filter { imports.contains($0.key) }
+        downloads[DownloadLedger.key(ipa)] = Download(fingerprint: fingerprint, release: release)
+        write(downloads, downloadsKey, defaults)
+    }
+
+    /// The release the IPA at `ipa` was downloaded as, while it's still that
+    /// file.
+    private static func release(of ipa: URL, _ defaults: UserDefaults) -> SourceRelease? {
+        let downloads: [String: Download] = read(downloadsKey, defaults)
+        guard let download = downloads[DownloadLedger.key(ipa)],
+              download.fingerprint == DownloadLedger.fingerprint(ipa) else { return nil }
+        return download.release
+    }
+
+    /// Notes that `bundleID` was installed from the IPA at `ipa`. An IPA that
+    /// didn't come from a source clears what an earlier install noted. `flush`
+    /// is `InstalledAppsLedger.record`'s.
+    static func recordInstall(_ bundleID: String, from ipa: URL?, flush: Bool = false,
+                              defaults: UserDefaults = .standard) {
+        var releases = installed(defaults)
+        releases[bundleID] = ipa.flatMap { release(of: $0, defaults) }
+        write(releases, installedKey, defaults)
+        if flush { defaults.synchronize() }
+    }
+
+    /// The release each app was installed from, by its bundle ID on the device.
+    static func installed(_ defaults: UserDefaults = .standard) -> [String: SourceRelease] {
+        read(installedKey, defaults)
+    }
+
+    /// Forgets the apps that aren't among `onDevice` any more.
+    static func keep(_ onDevice: Set<String>, defaults: UserDefaults = .standard) {
+        let releases = installed(defaults)
+        let kept = releases.filter { onDevice.contains($0.key) }
+        if kept.count != releases.count { write(kept, installedKey, defaults) }
     }
 }
 
@@ -305,23 +530,27 @@ final class SourcesManager: ObservableObject {
     /// Every app of every source that loaded, by name. An app two sources
     /// both offer is listed under each.
     func listings(installed apps: [SideloadedAppStatus]) -> [SourceListing] {
-        urls.flatMap { url -> [SourceListing] in
+        let releases = SourceReleaseLedger.installed()
+        return urls.flatMap { url -> [SourceListing] in
             guard case .loaded(let source)? = states[url] else { return [] }
-            return source.apps.map { app in
-                SourceListing(app: app, sourceURL: url, sourceName: Self.name(of: source, at: url),
-                              installedVersion: Self.installedVersion(of: app, in: apps))
+            return source.apps.map { app -> SourceListing in
+                let installed = Self.installedApp(of: app, in: apps)
+                return SourceListing(app: app, sourceURL: url, sourceName: Self.name(of: source, at: url),
+                                     installedVersion: installed?.version,
+                                     installedBuild: installed?.build,
+                                     installedRelease: installed.flatMap { releases[$0.bundleID] })
             }
         }
         .sorted { $0.app.name.localizedCaseInsensitiveCompare($1.app.name) == .orderedAscending }
     }
 
-    /// The version of `app` on this iPhone, from what the Sideloaded apps page
+    /// The copy of `app` on this iPhone, from what the Sideloaded apps page
     /// read. SideInstaller signs an app as `<bundle id>.<team id>`, so that
     /// counts as the same app.
-    static func installedVersion(of app: SourceApp, in apps: [SideloadedAppStatus]) -> String? {
+    static func installedApp(of app: SourceApp, in apps: [SideloadedAppStatus]) -> SideloadedApp? {
         apps.first {
             ProfileMatcher.installed($0.app.bundleID, isBuiltFrom: app.bundleIdentifier, teamID: nil)
-        }?.app.version
+        }?.app
     }
 
     /// How many apps on this iPhone a source has a newer version of.
@@ -392,7 +621,8 @@ final class SourcesManager: ObservableObject {
         isAdding = true
         defer { isAdding = false }
         do {
-            let source = try await Self.fetch(url)
+            let (source, data) = try await Self.fetch(url)
+            Self.keep(data, of: url)
             urls.append(url)
             states[url] = .loaded(source)
             save()
@@ -410,6 +640,7 @@ final class SourcesManager: ObservableObject {
         urls.removeAll { $0 == url }
         states[url] = nil
         refreshErrors[url] = nil
+        try? FileManager.default.removeItem(at: Self.keptFile(of: url))
         save()
         Engine.shared.log("Sources: removed \(url.absoluteString).")
     }
@@ -443,12 +674,20 @@ final class SourcesManager: ObservableObject {
     private func fetchAll() async {
         let all = urls
         guard !all.isEmpty else { return }
-        for url in all where !isLoaded(url) { states[url] = .loading }
+        for url in all where !isLoaded(url) {
+            // What it had last time shows until it answers, and if it doesn't.
+            states[url] = Self.kept(of: url).map(SourceState.loaded) ?? .loading
+        }
         await withTaskGroup(of: (URL, SourceState).self) { group in
             for url in all {
                 group.addTask {
-                    do { return (url, .loaded(try await Self.fetch(url))) }
-                    catch { return (url, .failed(await Self.describe(error))) }
+                    do {
+                        let (source, data) = try await Self.fetch(url, retrying: true)
+                        Self.keep(data, of: url)
+                        return (url, .loaded(source))
+                    } catch {
+                        return (url, .failed(await Self.describe(error)))
+                    }
                 }
             }
             for await (url, state) in group where urls.contains(url) {
@@ -487,7 +726,59 @@ final class SourcesManager: ObservableObject {
         case notASource
     }
 
-    nonisolated static func fetch(_ url: URL) async throws -> AppSource {
+    /// Fetches a source: what it offers, and its JSON as it came. `retrying`
+    /// asks again after 1 s, then 3 s, when nothing answered or the server
+    /// failed: a connection can get lost just after the app comes back, and a
+    /// server that failed at once often answers a moment later. One that took
+    /// too long isn't asked again.
+    nonisolated static func fetch(_ url: URL, retrying: Bool = false) async throws -> (AppSource, Data) {
+        for wait in retrying ? [1.0, 3.0] : [] {
+            do {
+                return try await fetchOnce(url)
+            } catch let error where isPassing(error) {
+                try await Task.sleep(for: .seconds(wait))
+            }
+        }
+        return try await fetchOnce(url)
+    }
+
+    /// Whether asking again a moment later may go better.
+    nonisolated static func isPassing(_ error: Error) -> Bool {
+        switch error {
+        case FetchError.status(let code):
+            return code >= 500
+        case let error as URLError:
+            return [.networkConnectionLost, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+                    .secureConnectionFailed, .notConnectedToInternet].contains(error.code)
+        default:
+            return false
+        }
+    }
+
+    // MARK: The copy kept
+
+    /// The last JSON each source answered with, so its apps still show while
+    /// it can't be reached. In Caches: iOS may clear it, and it comes back with
+    /// the next fetch.
+    private nonisolated static func keptFile(of url: URL) -> URL {
+        let name = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Sources", isDirectory: true)
+            .appendingPathComponent(name + ".json")
+    }
+
+    nonisolated static func keep(_ data: Data, of url: URL) {
+        let file = keptFile(of: url)
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                 withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+    }
+
+    nonisolated static func kept(of url: URL) -> AppSource? {
+        (try? Data(contentsOf: keptFile(of: url))).flatMap { try? JSONDecoder().decode(AppSource.self, from: $0) }
+    }
+
+    private nonisolated static func fetchOnce(_ url: URL) async throws -> (AppSource, Data) {
         var request = URLRequest(url: url)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 30
@@ -500,7 +791,7 @@ final class SourcesManager: ObservableObject {
               !source.apps.isEmpty || !source.name.isEmpty else {
             throw FetchError.notASource
         }
-        return source
+        return (source, data)
     }
 
     static func describe(_ error: Error) -> String {
@@ -517,10 +808,13 @@ final class SourcesManager: ObservableObject {
     // MARK: Installing
 
     /// Puts up the install popup for `version`, as a `sideinstaller://install`
-    /// link would. On yes, the Install tab downloads, signs and installs it.
-    func install(_ version: SourceVersion, of app: SourceApp) {
+    /// link would. On yes, the Install tab downloads, signs and installs it,
+    /// and notes which release of `source` it was.
+    func install(_ version: SourceVersion, of app: SourceApp, from source: URL) {
         guard let link = DeepLink.installLink(for: version.downloadURL) else { return }
         Engine.shared.log("Sources: \(app.name) \(version.version) from \(version.downloadURL.absoluteString).")
+        Engine.shared.sourceDownload = (link: version.downloadURL,
+                                        release: SourceRelease(version, source: source))
         Engine.shared.receiveLink(link)
     }
 }
@@ -918,11 +1212,8 @@ private struct SourceAppRow: View {
     }
 
     private var versionLine: String {
-        let latest = listing.app.latest?.version ?? ""
-        if let installed = listing.installedVersion, listing.hasUpdate {
-            return "\(installed) → \(latest)"
-        }
-        return latest
+        if let update = listing.update { return "\(update.from) → \(update.to)" }
+        return listing.app.latest?.version ?? ""
     }
 }
 
@@ -989,6 +1280,8 @@ struct SourceAppView: View {
 
     @State private var showSettings = false
     @State private var confirm: SourceVersion?
+    /// The beta track `confirm` is from, when it's from one.
+    @State private var confirmTrack: String?
 
     private var app: SourceApp { listing.app }
 
@@ -997,8 +1290,14 @@ struct SourceAppView: View {
             VStack(spacing: 16) {
                 header.cascadeItem(0)
                 installButton.cascadeItem(1)
+                if !app.screenshots.isEmpty {
+                    screenshots.cascadeItem(2)
+                }
                 if let latest = app.latest {
                     whatsNew(latest).cascadeItem(2)
+                }
+                if !app.betaTracks.isEmpty {
+                    betaTracks.cascadeItem(3)
                 }
                 if let description = app.localizedDescription, !description.isEmpty {
                     PanelCard {
@@ -1009,7 +1308,7 @@ struct SourceAppView: View {
                     }
                     .cascadeItem(3)
                 }
-                if !app.otherVersions.isEmpty {
+                if !app.history.isEmpty {
                     history.cascadeItem(4)
                 }
             }
@@ -1022,13 +1321,15 @@ struct SourceAppView: View {
         .alert(confirm.map { L("Install %@ %@?", app.name, $0.version) } ?? "",
                isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } })) {
             Button(L("Install")) {
-                if let confirm { manager.install(confirm, of: app) }
+                if let confirm { manager.install(confirm, of: app, from: listing.sourceURL) }
                 confirm = nil
             }
             Button(L("Cancel"), role: .cancel) { confirm = nil }
         } message: {
             if let confirm, listing.isDowngrade(to: confirm), let installed = listing.installedVersion {
                 Text(L("This version is older than the one on this iPhone (%@). Installed over it, it may not open data the newer version saved.", installed))
+            } else if confirmTrack != nil {
+                Text(L("This is a build from before a release, so it may be unstable. It's installed over the copy on this iPhone, which keeps its data."))
             } else {
                 Text(L("This version is older than the newest one. It's installed over the copy on this iPhone, which may not open data a newer version saved."))
             }
@@ -1066,8 +1367,10 @@ struct SourceAppView: View {
         guard let installed = listing.installedVersion else {
             return L("Version %@ · from %@", latest, listing.sourceName)
         }
-        return listing.hasUpdate ? L("%@ installed · %@ available", installed, latest)
-                                 : L("%@ installed · up to date", installed)
+        if let update = listing.update {
+            return L("%@ installed · %@ available", update.from, update.to)
+        }
+        return L("%@ installed · up to date", installed)
     }
 
     @ViewBuilder
@@ -1077,15 +1380,15 @@ struct SourceAppView: View {
                 Button {
                     // Asks first when the iPhone's copy is newer than the source's.
                     if listing.isDowngrade(to: latest) {
-                        confirm = latest
+                        ask(latest)
                     } else {
-                        manager.install(latest, of: app)
+                        manager.install(latest, of: app, from: listing.sourceURL)
                     }
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: listing.hasUpdate ? "arrow.down.circle" : "square.and.arrow.down")
-                        Text(listing.hasUpdate ? L("Update to %@", latest.version)
-                                               : L("Install %@", latest.version))
+                        Text(listing.update.map { L("Update to %@", $0.to) }
+                             ?? L("Install %@", latest.version))
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
@@ -1133,32 +1436,92 @@ struct SourceAppView: View {
         }
     }
 
+    /// The newest build of each beta track, such as nightly.
+    private var betaTracks: some View {
+        PanelCard {
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    cardTitle(L("Beta builds"))
+                    Text(L("Builds from before a release. They may be unstable."))
+                        .font(.caption)
+                        .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(app.betaTracks) { track in
+                    Divider().overlay(Theme.hairline)
+                    row(track.latest, track: track.name)
+                }
+            }
+        }
+    }
+
     private var history: some View {
         PanelCard {
             VStack(alignment: .leading, spacing: 12) {
                 cardTitle(L("Version history"))
-                ForEach(Array(app.otherVersions.enumerated()), id: \.element.id) { index, version in
+                ForEach(Array(app.history.enumerated()), id: \.offset) { index, entry in
                     if index > 0 { Divider().overlay(Theme.hairline) }
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(version.version)
-                                .font(.subheadline.weight(.semibold))
-                            Text(versionMeta(version))
-                                .font(.caption)
-                                .foregroundStyle(Theme.muted)
-                            Spacer()
-                            Button(L("Install")) { confirm = version }
-                                .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-                                .controlSize(.small)
-                                .disabled(!version.runsHere)
-                        }
-                        if let notes = version.notes, !notes.isEmpty {
-                            ReleaseNotesText(text: notes)
+                    row(entry.version, track: entry.track)
+                }
+            }
+        }
+    }
+
+    /// One version, with its release notes and a button to install it.
+    private func row(_ version: SourceVersion, track: String?) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(version.version)
+                    .font(.subheadline.weight(.semibold))
+                Text(([track?.capitalized, versionMeta(version)] as [String?])
+                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(Theme.muted)
+                Spacer()
+                Button(L("Install")) { ask(version, track: track) }
+                    .buttonStyle(SecondaryButtonStyle(), sound: .tap)
+                    .controlSize(.small)
+                    .disabled(!version.runsHere)
+            }
+            if let notes = version.notes, !notes.isEmpty {
+                ReleaseNotesText(text: notes)
+            }
+        }
+    }
+
+    private func ask(_ version: SourceVersion, track: String? = nil) {
+        confirmTrack = track
+        confirm = version
+    }
+
+    /// The source's pictures of the app, side by side.
+    private var screenshots: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 12) {
+                ForEach(Array(app.screenshots.enumerated()), id: \.offset) { _, url in
+                    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    AsyncImage(url: url) { phase in
+                        // One that can't be loaded takes no room.
+                        if phase.error == nil {
+                            Group {
+                                if let image = phase.image {
+                                    image.resizable().scaledToFit()
+                                } else {
+                                    Rectangle().fill(Theme.raised).aspectRatio(9 / 19.5, contentMode: .fit)
+                                }
+                            }
+                            .frame(height: 360)
+                            .clipShape(shape)
+                            .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
                         }
                     }
                 }
             }
+            .padding(.horizontal, 20)
         }
+        // Edge to edge, past the page's own margins.
+        .padding(.horizontal, -20)
+        .accessibilityLabel(L("Screenshots"))
     }
 
     private func cardTitle(_ text: String) -> some View {
