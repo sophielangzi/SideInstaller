@@ -244,6 +244,28 @@ final class Engine {
         }
     }
 
+    /// Settings › Advanced › Refresh links run without asking: a
+    /// `sideinstaller://refresh` link starts its refresh as it's opened, for an
+    /// automation nobody is there to answer. Off by default, and every other
+    /// link asks whatever this says.
+    var refreshLinksRunUnasked: Bool = UserDefaults.standard.bool(forKey: Engine.refreshLinksRunUnaskedKey) {
+        didSet {
+            guard refreshLinksRunUnasked != oldValue else { return }
+            UserDefaults.standard.set(refreshLinksRunUnasked, forKey: Engine.refreshLinksRunUnaskedKey)
+            log(refreshLinksRunUnasked
+                ? "Refresh links now run without asking."
+                : "Refresh links ask first again.")
+        }
+    }
+
+    static let refreshLinksRunUnaskedKey = "refreshLinksRunUnasked"
+
+    /// Whether `link` acts without its popup: a refresh link, with the setting
+    /// on. During an install it asks like the rest, once the install ends.
+    static func linkRunsUnasked(_ link: DeepLink, setting: Bool, isRunning: Bool) -> Bool {
+        link == .refresh && setting && !isRunning
+    }
+
     // The loopback VPN's device-side IP; configurable under Backup connection, and kept
     // from one launch to the next (a reflector reached over Tailscale has its
     // own: #198). The default isn't stored, so a later default applies.
@@ -2189,10 +2211,12 @@ final class Engine {
     /// rate-limit hint because Apple can also return -22406 for a correct
     /// password while throttling. -20970 gets its own text: it answers the first
     /// request, which carries the address and not the password, and since
-    /// 2026-12-25 Apple gives it to addresses that are right as well.
-    static func credentialErrorMessage(for raw: String) -> String {
+    /// 2026-12-25 Apple gives it to addresses that are right as well. With the
+    /// serial number Apple refuses set by hand (`config`), that's the reason.
+    static func credentialErrorMessage(for raw: String, config: AnisetteClientConfig = .saved) -> String {
         if raw.contains("-20970") {
             return L("Apple turned this sign-in down before checking the password (error -20970). Check that the Apple ID's email address has no typo. If it's right, the cause is most likely on Apple's side: a new password or more attempts won't help, and too many attempts can lock the account. Try again later.")
+                + (config[.customSerialNumber] == SideStoreAnisetteHandoff.retiredSerialNumber ? setByHandHint : "")
         }
         return L("Incorrect Apple ID or password. Check your Apple Account email and password, then try again.")
             + " " + L("If you're sure the password is right, Apple may be limiting sign-in attempts: wait a while before trying again.")
@@ -2242,8 +2266,11 @@ final class Engine {
     /// Added to what says Apple refused the device: with values set by hand,
     /// they're the likeliest reason. "" with none.
     static var clientConfigHint: String {
-        AnisetteClientConfig.saved.isEmpty ? ""
-            : " " + L("You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.")
+        AnisetteClientConfig.saved.isEmpty ? "" : setByHandHint
+    }
+
+    private static var setByHandHint: String {
+        " " + L("You set the client config by hand, and Apple may not take it. Reset it in Settings › Anisette Server › Client config.")
     }
 
     /// Detects an HTTP 503 from gsa.apple.com. Apple rejects the request before
@@ -4347,8 +4374,9 @@ final class Engine {
     // `sideinstaller://install?url=`, `sideinstaller://pairingFile?data=` and
     // `sideinstaller://certificate?data=` (see `DeepLink`). Each puts up a popup
     // first; only its yes acts. SideStore's certificate, sent back because
-    // SideInstaller asked for it, is the exception: SideStore has just asked
-    // whether to export it.
+    // SideInstaller asked for it, is one exception: SideStore has just asked
+    // whether to export it. `sideinstaller://refresh` is the other, once
+    // `refreshLinksRunUnasked` is on.
 
     /// How long after asking SideStore a pairing file counts as its reply.
     private static let sideStoreReplyWindow: TimeInterval = 5 * 60
@@ -4385,6 +4413,11 @@ final class Engine {
                 sideStoreCertificateRequest = nil
                 log("Link: \(link.logDescription).")
                 certificateToImport = CertificateImport(certificate: cert, retryInstall: retryInstall)
+                return
+            }
+            if Self.linkRunsUnasked(link, setting: refreshLinksRunUnasked, isRunning: isRunning) {
+                log("Link: \(link.logDescription). Not asking first, as set under Settings › Advanced.")
+                SideloadedAppsManager.shared.refreshFromLink()
                 return
             }
             pendingLink = link
@@ -4429,6 +4462,8 @@ final class Engine {
                     : L("Couldn't import the certificate from that link: %@", message)
                 log("⛔️ Link: \(lastError ?? "")")
             }
+        case .refresh:
+            SideloadedAppsManager.shared.refreshFromLink()
         }
     }
 
